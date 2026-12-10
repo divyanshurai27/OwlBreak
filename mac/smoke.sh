@@ -31,7 +31,8 @@ defaults write $DOMAIN compact -bool true
 PID=$!
 sleep 5;  shot 3-popup-break;           alive "popup break is showing"
 sleep 20; shot 4-popup-finished;        alive "still running after the break ended"
-sleep 45; shot 5-next-break;            alive "next break came back on its own (1-minute test interval)"
+# first break ends ~25 s after launch; the next one is due a minute later (~85 s), so look at ~95 s
+sleep 70; shot 5-next-break;            alive "next break came back on its own (1-minute test interval)"
 kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
 
 defaults delete $DOMAIN 2>/dev/null

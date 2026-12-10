@@ -92,7 +92,13 @@ final class Overlay {
         panel.isReleasedWhenClosed = false
 
         view.frame = CGRect(origin: .zero, size: frame.size)
-        view.scene = Scene(area: view.bounds, compact: compact, minutes: minutes)
+        // Full screen: lay the owl, text and buttons out in the part not covered by the Dock and menu bar.
+        var area = view.bounds
+        if !compact {
+            let vis = screen.visibleFrame
+            area = CGRect(x: vis.minX - frame.minX, y: frame.maxY - vis.maxY, width: vis.width, height: vis.height)
+        }
+        view.scene = Scene(area: area, compact: compact, minutes: minutes)
         view.onEscape = { [weak self] in self?.finish(.skipped) }
         view.onClick = { [weak self] p in
             guard let self = self, let scene = self.view.scene else { return }
