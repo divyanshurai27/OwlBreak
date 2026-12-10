@@ -29,7 +29,7 @@ jobs:
           if $app --verify /tmp/f mac/test/sample.txt.sig; then echo "FAIL: tampered file accepted"; exit 1; fi
           echo "tampered file rejected"
       - name: Smoke test on screen
-        run: bash linux/smoke.sh
+        run: dbus-run-session -- bash linux/smoke.sh
       - uses: actions/upload-artifact@v4
         with: { name: OwlBreak-linux, path: linux/build/OwlBreak-linux.tar.gz }
       - uses: actions/upload-artifact@v4

@@ -20,10 +20,11 @@ sleep 2
 export HOME="$(mktemp -d)"
 mkdir -p "$HOME/.config/OwlBreak"
 app="python3 linux/build/OwlBreak/owlbreak.py"
+log="$out/app-log.txt"
 shot() { import -window root "$out/$1.png"; echo "shot $1"; }
 
 # 1. first run asks full screen or popup
-$app --test &
+$app --test >>"$log" 2>&1 &
 pid=$!
 sleep 5; shot 1-first-run-question
 xdotool search --name '^OwlBreak$' windowactivate --sync key Return 2>/dev/null || xdotool key Return
@@ -32,7 +33,7 @@ kill $pid 2>/dev/null; sleep 1
 
 # 2. full-screen break, then Esc closes it
 echo '{"compact": false, "setupdone": true}' > "$HOME/.config/OwlBreak/settings.json"
-$app --preview &
+$app --preview >>"$log" 2>&1 &
 pid=$!
 sleep 7; shot 3-full-break
 xdotool key Escape
@@ -41,7 +42,7 @@ kill $pid 2>/dev/null; sleep 1
 
 # 3. compact popup; with --test the next one comes back a minute after it ends
 echo '{"compact": true, "setupdone": true}' > "$HOME/.config/OwlBreak/settings.json"
-$app --preview --test &
+$app --preview --test >>"$log" 2>&1 &
 pid=$!
 sleep 5; shot 5-popup
 sleep 20; shot 6-popup-gone
@@ -49,4 +50,5 @@ sleep 45; shot 7-popup-again
 kill $pid 2>/dev/null
 cat "$HOME/.config/OwlBreak/stats.json" 2>/dev/null && echo
 ls "$HOME/.config/autostart" "$HOME/.local/share/applications" 2>/dev/null
+echo "--- app log ---"; cat "$log"
 exit 0
