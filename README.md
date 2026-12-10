@@ -1,44 +1,91 @@
-# 🦉 OwlBreak
+<div align="center">
 
-A tiny Windows app that looks after your eyes with the **20-20-20 rule**. After every 20 minutes of screen time, a cute owl flies in for 20 seconds and asks you to look far away and blink. Then it leaves until next time.
+<img src="docs/logo.png" width="120" alt="OwlBreak owl">
 
-You install it once and it takes care of itself after that. There's no account, no server and nothing to click.
+# OwlBreak
 
-![Full-screen break with the owl](docs/screenshot-full.png)
+### A cute owl that looks after your eyes 👀
 
-| Small corner popup | In your language |
+Every **20 minutes** of screen time, an owl flies in for **20 seconds** and reminds you to look away.<br>
+It follows the **20-20-20 rule** eye doctors recommend against digital eye strain.
+
+[![Latest release](https://img.shields.io/github/v/release/divyanshurai27/OwlBreak?label=version&color=7a5230)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/divyanshurai27/OwlBreak/total?color=f5a623)](https://github.com/divyanshurai27/OwlBreak/releases)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+### [⬇️ Download OwlBreak for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest)
+
+*Free · ~100 KB · No account · No tracking*
+
+<br>
+
+<img src="docs/screenshot-full.png" width="760" alt="Full-screen break with the owl">
+
+</div>
+
+---
+
+## ✨ Why OwlBreak?
+
+Long hours at a screen cause dry, tired eyes and headaches. The fix is simple: **every 20 minutes, look at something 20 feet away for 20 seconds.** The hard part is remembering, so OwlBreak's owl remembers for you.
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/screenshot-popup.png" alt="Small corner popup"><br><b>Small corner popup</b><br>Stays out of your way</td>
+<td width="50%" align="center"><img src="docs/screenshot-hindi.png" alt="Popup in Hindi"><br><b>In your language</b><br>11 languages built in</td>
+</tr>
+</table>
+
+## 🦉 Features
+
+| | |
 |---|---|
-| ![Small popup](docs/screenshot-popup.png) | ![Popup in Hindi](docs/screenshot-hindi.png) |
+| 🖥️ **Screen-time aware** | Only counts time while the screen is on. Lock, sleep or screen off resets the timer. |
+| 🎨 **Two styles** | A full-screen break or a small corner popup, both with a transparent background. |
+| 🐣 **Animated owl** | The owl blinks, looks around and guides your eye exercises. You can also use your own GIF. |
+| 📞 **Knows when you're busy** | Waits during video calls (camera or mic in use), games and presentations. |
+| ⏰ **Your schedule** | Choose the interval (15/20/30/45 min), set work hours, or snooze for 5 min. |
+| 🔥 **Streaks** | Tracks breaks today, your daily streak and your weekly total. |
+| 🔋 **Battery friendly** | Sleeps on a single timer between breaks and uses almost no CPU. |
+| 🔄 **Auto-updates** | Updates itself quietly, and only installs signed releases. |
 
-## Download
+## 🌏 Available in 11 languages
 
-1. Download **`OwlBreak.exe`** from the [latest release](https://github.com/divyanshurai27/OwlBreak/releases/latest).
-2. Double-click it and choose whether breaks show full screen or as a small corner popup.
-3. The owl moves into the tray next to the clock and starts with Windows from then on.
+| Language | | The owl says... |
+|---|---|---|
+| English | English | Hoo hoo! Break time |
+| Hinglish | Hinglish | Hoo hoo! Break time |
+| Hindi | हिन्दी | हू हू! ब्रेक का समय |
+| Bengali | বাংলা | হু হু! বিরতির সময় |
+| Marathi | मराठी | हू हू! ब्रेकची वेळ |
+| Telugu | తెలుగు | హూ హూ! విరామ సమయం |
+| Tamil | தமிழ் | ஹூ ஹூ! ஓய்வு நேரம் |
+| Gujarati | ગુજરાતી | હૂ હૂ! બ્રેકનો સમય |
+| Kannada | ಕನ್ನಡ | ಹೂ ಹೂ! ವಿರಾಮದ ಸಮಯ |
+| Malayalam | മലയാളം | ഹൂ ഹൂ! ഇടവേള സമയം |
+| Punjabi | ਪੰਜਾਬੀ | ਹੂ ਹੂ! ਬ੍ਰੇਕ ਦਾ ਸਮਾਂ |
 
-> Windows may show "Windows protected your PC" because the app isn't code-signed. Click **More info → Run anyway**. The full source is in this repo if you want to check what it does.
+To switch, right-click the owl in the tray and choose **Language**. Want to add yours? Open an issue or a pull request.
 
-## Features
+## 🚀 Get started in 30 seconds
 
-- Only counts **screen-on time**. Timing resets when the screen turns off, locks or sleeps.
-- **Full screen or small popup** break, with a transparent background.
-- A built-in animated owl, or your own **transparent GIF**.
-- Breaks hold off during **video calls** (camera or mic in use) and full-screen games or presentations.
-- **Snooze +5 min**, a choice of interval (15/20/30/45 min) and an optional owl sound.
-- **Work hours only** mode with your own start and end times.
-- Daily count, **streak** and weekly total.
-- **11 languages**: English, Hinglish, हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ.
-- Light on battery. It sleeps on a single timer between breaks.
+1. **[Download `OwlBreak.exe`](https://github.com/divyanshurai27/OwlBreak/releases/latest)**
+2. **Double-click it** and choose full screen or small popup.
+3. **That's it.** The owl lives in your tray next to the clock and starts with Windows.
 
-## Privacy and security
+> **"Windows protected your PC"?** The app isn't code-signed yet, so click **More info → Run anyway**. If your browser warns about the download, choose **Keep**. All the source code is right here for you to check.
 
-- **No data collection.** Your stats and settings stay on your PC (`%APPDATA%\OwlBreak`).
-- The only network call is a once-a-day check of this repo's latest release.
-- **Signed updates.** Every release is signed with a private key that never leaves the developer's PC. The app installs an update only when the signature matches the public key built into it. Even if this GitHub account were taken over, nobody could push a fake update.
-- Never asks for admin rights. It runs from `%LOCALAPPDATA%\OwlBreak`.
-- Auto-update can be turned off in **Settings**.
+Right-click the tray owl to take a break now, pause, change the style or language, or open **Settings**.
 
-## Build it yourself
+## 🔒 Privacy and security
+
+- **Zero data collection.** Your stats and settings never leave your PC.
+- **One network call a day**, only to check this repo for a new version.
+- **Signed updates.** Every release is signed with a private key that never leaves the developer's PC. The app refuses any update that doesn't match, so even a hacked GitHub account couldn't push a fake one.
+- **No admin rights**, ever. It runs from your user folder.
+
+## 🛠️ Build it yourself
 
 You don't need Visual Studio. It builds with the C# compiler that ships with Windows:
 
@@ -46,15 +93,24 @@ You don't need Visual Studio. It builds with the C# compiler that ships with Win
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-`OwlBreak.exe --test` runs with a 1-minute interval, and `--preview` shows a break right away.
+`OwlBreak.exe --test` uses a 1-minute interval, and `--preview` shows a break right away.
 
-## Releasing (maintainer)
+<details>
+<summary><b>Releasing a new version (maintainer)</b></summary>
 
 1. Bump `AssemblyVersion` in `OwlBreak.cs`, then run `build.ps1`.
-2. Run `sign.ps1`. It creates `OwlBreak.exe.sig` using the private key in `%USERPROFILE%\.owlbreak`.
-3. Make a GitHub release tagged `v<version>` (for example `v1.1`) and upload **both** `OwlBreak.exe` and `OwlBreak.exe.sig`.
+2. Run `sign.ps1`. It creates `OwlBreak.exe.sig` with the private key in `%USERPROFILE%\.owlbreak`.
+3. Make a GitHub release tagged `v<version>` (for example `v1.2`) and upload **both** `OwlBreak.exe` and `OwlBreak.exe.sig`.
 4. `downloads.ps1` shows download counts.
 
-## License
+</details>
 
-[MIT](LICENSE)
+---
+
+<div align="center">
+
+**If OwlBreak helps your eyes, please give it a ⭐ and share it with a friend who stares at screens all day.**
+
+MIT License · Made with 🦉 for tired eyes
+
+</div>
