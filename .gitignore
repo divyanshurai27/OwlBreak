@@ -15,3 +15,5 @@ signing-key*.xml
 
 # macOS build output
 mac/build/
+linux/build/
+__pycache__/

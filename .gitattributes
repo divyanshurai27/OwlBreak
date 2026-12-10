@@ -2,3 +2,4 @@
 *.swift text eol=lf
 *.yml text eol=lf
 mac/test/* binary
+*.py text eol=lf

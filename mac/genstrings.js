@@ -25,6 +25,17 @@ for (const c of codes) {
   row[S.Ask] = row[S.Ask].split('\n\n')[0];   // drop the "tray icon" hint
 }
 
+if (outFile.endsWith('.py')) {   // Linux app
+  let py = '# GENERATED from Strings.cs by mac/genstrings.js. Do not edit by hand.\n\n\nclass S:\n';
+  py += consts.map(m => `    ${m[1]} = ${m[2]}`).join('\n') + '\n\n\n';
+  py += `CODES = ${JSON.stringify(codes)}\nNAMES = ${JSON.stringify(names)}\nTABLE = {\n`;
+  for (const c of codes) py += `    ${JSON.stringify(c)}: [\n${table[c].map(s => '        ' + JSON.stringify(s)).join(',\n')},\n    ],\n`;
+  py += '}\n';
+  fs.writeFileSync(outFile, py, 'utf8');
+  console.log('languages:', codes.length, 'strings each:', n);
+  process.exit(0);
+}
+
 const q = s => JSON.stringify(s).replace(/\\u([0-9a-f]{4})/g, '\\u{$1}');   // Swift-style escapes
 let out = '// GENERATED from windows/Strings.cs by genswift.js. Do not edit by hand.\nimport Foundation\n\nenum S {\n';
 out += consts.map(m => `    static let ${m[1][0].toLowerCase() + m[1].slice(1)} = ${m[2]}`).join('\n') + '\n}\n\n';
