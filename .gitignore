@@ -12,3 +12,6 @@ owl.ico
 *.pfx
 signing-key*.xml
 .owlbreak/
+
+# macOS build output
+mac/build/

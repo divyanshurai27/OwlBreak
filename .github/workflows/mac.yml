@@ -1,0 +1,28 @@
+# Builds the macOS app on GitHub's Mac machines and saves sample frames so the drawing can be checked.
+name: mac
+
+on:
+  push:
+    paths: ['mac/**', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build OwlBreak.app
+        run: bash mac/build.sh
+      - name: Render sample frames
+        run: mac/build/OwlBreak.app/Contents/MacOS/OwlBreak --render-frames "$PWD/mac/build/frames"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OwlBreak-mac
+          path: mac/build/OwlBreak-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames
+          path: mac/build/frames
