@@ -1,0 +1,14 @@
+# Build output: published through GitHub Releases, never committed
+*.exe
+*.exe.sig
+*.zip
+*.new
+*.old
+owl.ico
+
+# Signing keys must never be committed (the real one lives in %USERPROFILE%\.owlbreak)
+*.key
+*.pem
+*.pfx
+signing-key*.xml
+.owlbreak/
