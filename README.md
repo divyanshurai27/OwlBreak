@@ -4,6 +4,12 @@ A tiny Windows app that looks after your eyes with the **20-20-20 rule**. After 
 
 You install it once and it takes care of itself after that. There's no account, no server and nothing to click.
 
+![Full-screen break with the owl](docs/screenshot-full.png)
+
+| Small corner popup | In your language |
+|---|---|
+| ![Small popup](docs/screenshot-popup.png) | ![Popup in Hindi](docs/screenshot-hindi.png) |
+
 ## Download
 
 1. Download **`OwlBreak.exe`** from the [latest release](https://github.com/divyanshurai27/OwlBreak/releases/latest).
