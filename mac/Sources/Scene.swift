@@ -136,6 +136,7 @@ final class Scene {
             g.setFillColor(plate)
             g.addPath(CGPath(roundedRect: snoozeRect, cornerWidth: r, cornerHeight: r, transform: nil)); g.fillPath()
             Scene.plain("+5", small, alpha, snoozeRect)
+            g.setFillColor(plate)   // text drawing changes the fill color, so set it again
             g.fillEllipse(in: skipRect)
             let xr = skipRect.insetBy(dx: skipRect.width * 0.32, dy: skipRect.height * 0.32)
             g.setStrokeColor(rgb(255, 255, 255, 230 / 255 * alpha))
