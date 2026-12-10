@@ -28,6 +28,15 @@ jobs:
           cp mac/test/sample.txt /tmp/f && printf x >> /tmp/f
           if $app --verify /tmp/f mac/test/sample.txt.sig; then echo "FAIL: tampered file accepted"; exit 1; fi
           echo "tampered file rejected"
+      - name: Install script refuses a file without the right signature
+        run: |
+          bash -n linux/install.sh
+          mkdir -p /tmp/rel && cp linux/build/OwlBreak-linux.tar.gz /tmp/rel/
+          cp mac/test/sample.txt.sig /tmp/rel/OwlBreak-linux.tar.gz.sig   # a real signature, but for another file
+          h=$(mktemp -d)
+          if env -u XDG_DATA_HOME HOME=$h OWLBREAK_BASE=file:///tmp/rel bash linux/install.sh; then echo "FAIL: installed"; exit 1; fi
+          if [ -e "$h/.local/share/OwlBreak" ]; then echo "FAIL: files left behind"; exit 1; fi
+          echo "install script refused it"
       - name: Smoke test on screen
         run: dbus-run-session -- bash linux/smoke.sh
       - uses: actions/upload-artifact@v4

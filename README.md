@@ -13,9 +13,10 @@ It follows the **20-20-20 rule** eye doctors recommend against digital eye strai
 [![Downloads](https://img.shields.io/github/downloads/divyanshurai27/OwlBreak/total?color=f5a623)](https://github.com/divyanshurai27/OwlBreak/releases)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
 [![macOS](https://img.shields.io/badge/macOS-11%2B-000000?logo=apple)](#-mac)
+[![Linux](https://img.shields.io/badge/Linux-GTK-FCC624?logo=linux&logoColor=black)](#-linux)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-### [⬇️ Download for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest) · [🍎 Install on Mac](#-mac)
+### [⬇️ Download for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest) · [🍎 Install on Mac](#-mac) · [🐧 Install on Linux](#-linux)
 
 *Free · ~100 KB · No account · No tracking*
 
@@ -118,6 +119,46 @@ pkill -x OwlBreak; rm -rf ~/Applications/OwlBreak.app ~/Library/LaunchAgents/io.
 
 The Mac version has everything except call detection, full-screen game detection and custom GIFs. Those are coming.
 
+## 🐧 Linux
+
+Open **Terminal**, paste this line and press Enter:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/divyanshurai27/OwlBreak/main/linux/install.sh | bash
+```
+
+The owl appears in the top bar or system tray and starts at login. It needs no sudo, and it updates itself the same signed way. It works on Ubuntu, Fedora, Mint, Debian, Arch and most desktops (GNOME, KDE, Cinnamon, XFCE).
+
+<details>
+<summary><b>What does this command do?</b></summary>
+
+It runs [`linux/install.sh`](linux/install.sh), a short script you can read first. The script:
+
+1. checks that Python 3 with GTK 3 is installed (it already is on most desktops; if not, it prints the one command for your distro),
+2. downloads `OwlBreak-linux.tar.gz` and its signature from the latest release,
+3. **checks the signature** against the developer's public key and stops if it doesn't match,
+4. puts OwlBreak in `~/.local/share/OwlBreak` and starts it.
+
+</details>
+
+<details>
+<summary><b>No owl in the top bar?</b></summary>
+
+Some desktops, like GNOME on Fedora, have no tray. OwlBreak then shows a small window with the same options, and you can open it again from the app menu. To get the tray icon on GNOME, install the *AppIndicator and KStatusNotifierItem Support* extension.
+
+</details>
+
+<details>
+<summary><b>Uninstall</b></summary>
+
+```bash
+pkill -f OwlBreak/owlbreak.py; rm -rf ~/.local/share/OwlBreak ~/.config/OwlBreak ~/.config/autostart/owlbreak.desktop ~/.local/share/applications/owlbreak.desktop
+```
+
+</details>
+
+The Linux version has everything except call detection, full-screen game detection and custom GIFs.
+
 ## 🔒 Privacy and security
 
 - **Zero data collection.** Your stats and settings never leave your PC.
@@ -138,13 +179,13 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 <details>
 <summary><b>Releasing a new version (maintainer)</b></summary>
 
-1. Bump the version in **both** `OwlBreak.cs` (`AssemblyVersion`) and `mac/Info.plist` (`CFBundleShortVersionString`), then run `build.ps1`.
-2. Push, and download the `OwlBreak-mac` artifact from the **mac** GitHub Actions run (unzip it once to get `OwlBreak-mac.zip`).
-3. Run `sign.ps1 OwlBreak.exe path\to\OwlBreak-mac.zip`. It creates a `.sig` next to each file, using the private key in `%USERPROFILE%\.owlbreak`.
-4. Make a GitHub release tagged `v<version>` (for example `v1.2`) and upload all four files: `OwlBreak.exe`, `OwlBreak.exe.sig`, `OwlBreak-mac.zip` and `OwlBreak-mac.zip.sig`.
+1. Bump the version in **all three** places: `OwlBreak.cs` (`AssemblyVersion`), `mac/Info.plist` (`CFBundleShortVersionString`) and `linux/src/version.py`. Then run `build.ps1`.
+2. Push, then download the `OwlBreak-mac` artifact from the **mac** run and the `OwlBreak-linux` artifact from the **Linux build** run. Unzip each once to get `OwlBreak-mac.zip` and `OwlBreak-linux.tar.gz`.
+3. Run `sign.ps1 OwlBreak.exe path\to\OwlBreak-mac.zip path\to\OwlBreak-linux.tar.gz`. It creates a `.sig` next to each file, using the private key in `%USERPROFILE%\.owlbreak`.
+4. Make a GitHub release tagged `v<version>` (for example `v1.3`) and upload all six files: the three apps and their three `.sig` files.
 5. `downloads.ps1` shows download counts.
 
-After changing `Strings.cs`, run `node mac/genstrings.js Strings.cs mac/Sources/Strings.swift` so the Mac app gets the same text.
+After changing `Strings.cs`, run `node mac/genstrings.js Strings.cs mac/Sources/Strings.swift` and `node mac/genstrings.js Strings.cs linux/src/strings.py` so the Mac and Linux apps get the same text.
 
 </details>
 
