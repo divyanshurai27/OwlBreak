@@ -56,7 +56,18 @@ class Overlay:
         win.connect('draw', self._draw)
         win.connect('button-press-event', self._click)
         win.connect('key-press-event', self._key)
+        if not compact:
+            win.connect('map-event', self._grab)
         win.connect('delete-event', lambda *a: (self.finish(SKIPPED), True)[1])
+
+    def _grab(self, w, ev):
+        # Full screen: take the keyboard so Esc reaches us even if the window manager kept focus elsewhere.
+        try:
+            seat = Gdk.Display.get_default().get_default_seat()
+            seat.grab(w.get_window(), Gdk.SeatCapabilities.KEYBOARD, False, None, None, None)
+        except Exception:
+            pass
+        return False
 
     def _draw(self, w, cr):
         cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -105,6 +116,10 @@ class Overlay:
         if self.timer:
             GLib.source_remove(self.timer)
             self.timer = None
+        try:
+            Gdk.Display.get_default().get_default_seat().ungrab()
+        except Exception:
+            pass
         self.win.destroy()
         self.win = None
         self.finished(result)

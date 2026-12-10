@@ -48,7 +48,7 @@ $app --preview --test >>"$log" 2>&1 &
 pid=$!
 sleep 5; shot 5-popup
 sleep 20; shot 6-popup-gone
-sleep 45; shot 7-popup-again
+sleep 70; shot 7-popup-again
 kill $pid 2>/dev/null
 cat "$HOME/.config/OwlBreak/stats.json" 2>/dev/null && echo
 ls "$HOME/.config/autostart" "$HOME/.local/share/applications" 2>/dev/null
