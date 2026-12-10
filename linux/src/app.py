@@ -2,6 +2,7 @@
 import datetime
 import importlib
 import math
+import os
 import subprocess
 import time
 
@@ -18,6 +19,13 @@ from support import (APP_ID, ICON, L, LoginItem, Settings, Stats, Updater, hoot,
 from version import VERSION
 
 INTERVALS = (15, 20, 30, 45)
+
+
+def set_icon(win):
+    try:
+        win.set_icon_from_file(ICON)
+    except GLib.Error:
+        pass   # no icon is fine; never let it stop the app
 
 
 def _indicator_module():
@@ -60,6 +68,7 @@ class App(Gtk.Application):
         self.hold()
         Updater.cleanup()
         try:
+            os.makedirs(os.path.dirname(ICON), exist_ok=True)
             write_icon(ICON, 128)
             write_launcher()
         except OSError:
@@ -84,7 +93,7 @@ class App(Gtk.Application):
     def ask_style(self):
         d = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE, text='OwlBreak')
         d.format_secondary_text(L.t(S.Ask))
-        d.set_icon_from_file(ICON)
+        set_icon(d)
         d.add_button(L.t(S.Full), 1)
         d.add_button(L.t(S.Small), 2)
         d.set_default_response(1)
@@ -242,7 +251,7 @@ class App(Gtk.Application):
     def show_window(self):
         if self.window is None:
             w = Gtk.ApplicationWindow(application=self, title='OwlBreak')
-            w.set_icon_from_file(ICON)
+            set_icon(w)
             w.set_resizable(False)
             w.set_border_width(14)
             w.connect('delete-event', lambda *a: (w.hide(), True)[1])

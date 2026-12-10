@@ -18,6 +18,8 @@ PY
 sleep 2
 
 export HOME="$(mktemp -d)"
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME
+export NO_AT_BRIDGE=1
 mkdir -p "$HOME/.config/OwlBreak"
 app="python3 linux/build/OwlBreak/owlbreak.py"
 log="$out/app-log.txt"
