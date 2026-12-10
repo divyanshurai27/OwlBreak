@@ -1,17 +1,23 @@
 // OwlBreak for macOS: entry point.
-//   --test           1-minute interval
-//   --preview        show a break right away
-//   --render-frames  dir: write sample frames as PNG and exit (used by CI to check the drawing)
+//   --test                     1-minute interval
+//   --preview                  show a break right away
+//   --render-frames dir [lang] write sample frames as PNG and exit (CI checks the drawing)
+//   --verify file sig          exit 0 if the file's signature matches the built-in public key
 import Cocoa
 
 let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--render-frames"), i + 1 < args.count {
-    Scene.renderFrames(dir: args[i + 1])
+    Scene.renderFrames(dir: args[i + 1], lang: i + 2 < args.count ? args[i + 2] : nil)
     exit(0)
+}
+if let i = args.firstIndex(of: "--verify"), i + 2 < args.count {
+    guard let data = FileManager.default.contents(atPath: args[i + 1]),
+          let sig = try? String(contentsOfFile: args[i + 2], encoding: .utf8) else { exit(2) }
+    exit(Updater.verify(data, signatureBase64: sig) ? 0 : 1)
 }
 
 let app = NSApplication.shared
-let delegate = AppDelegate(test: args.contains("--test"), preview: args.contains("--preview"))
+let delegate = AppDelegate(test: args.contains("--test"), preview: args.contains("--preview"), updated: args.contains("--updated"))
 app.delegate = delegate
 app.setActivationPolicy(.accessory)   // menu bar only, no Dock icon
 app.run()

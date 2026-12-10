@@ -1,211 +1,183 @@
 // Menu bar app: counts screen-on time and shows the owl break every N minutes.
 import Cocoa
 
-// English for now; the other 10 languages come in the next step.
-enum T {
-    static let hoo = "Hoo hoo! Break time"
-    static let follow = "Follow the owl with your eyes"
-    static let far = "Now look at something 20 feet away"
-    static let blink = "Blink slowly"
-    static let done = "Well done! See you in 20 min"
-    static let sec = "sec"
-    static let skip = "Skip (Esc)"
-    static let snooze = "Later (+5 min)"
-    static let next = "Next break in %d min"
-    static let paused = "Paused"
-    static let screenOff = "Screen is off, timer paused"
-    static let inBreak = "Break in progress"
-    static let breakNow = "Take a break now"
-    static let pause = "Pause"
-    static let resume = "Resume"
-    static let style = "Break style"
-    static let full = "Full screen"
-    static let small = "Small popup (corner)"
-    static let quit = "Quit OwlBreak"
+/// A menu item that runs a closure. Items without one are plain (disabled) labels.
+final class Item: NSMenuItem {
+    private var handler: (() -> Void)?
+    convenience init(_ title: String, checked: Bool = false, _ handler: (() -> Void)? = nil) {
+        self.init(title: title, action: handler == nil ? nil : #selector(fire), keyEquivalent: "")
+        self.handler = handler
+        target = self
+        state = checked ? .on : .off
+    }
+    @objc private func fire() { handler?() }
 }
 
-enum Settings {
-    static let d = UserDefaults.standard
-    static var intervalMin: Int {
-        get { let v = d.integer(forKey: "interval"); return v > 0 ? v : 20 }
-        set { d.set(newValue, forKey: "interval") }
-    }
-    static var compact: Bool {
-        get { d.bool(forKey: "compact") }
-        set { d.set(newValue, forKey: "compact") }
-    }
-}
-
-// ------------------------------------------------------------------ the break window
-final class KeyPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-}
-
-final class OverlayView: NSView {
-    var scene: Scene!
-    var start = Date()
-    var onClick: ((CGPoint) -> Void)?
-    var onEscape: (() -> Void)?
-
-    override var isFlipped: Bool { true }
-    override var acceptsFirstResponder: Bool { true }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let g = NSGraphicsContext.current?.cgContext else { return }
-        g.clear(bounds)
-        scene.draw(g, time: Date().timeIntervalSince(start))
-    }
-    override func mouseDown(with event: NSEvent) { onClick?(convert(event.locationInWindow, from: nil)) }
-    override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { onEscape?() } else { super.keyDown(with: event) }   // 53 = Esc
-    }
-}
-
-final class Overlay {
-    enum Result { case done, skipped, snoozed }
-    var finished: ((Result) -> Void)?
-    private let panel: KeyPanel
-    private let view = OverlayView()
-    private var timer: Timer?
-    private let compact: Bool
-
-    init(compact: Bool, minutes: Int) {
-        self.compact = compact
-        let screen = NSScreen.main ?? NSScreen.screens[0]
-        let frame: CGRect
-        if compact {
-            let vf = screen.visibleFrame, w: CGFloat = 340, h: CGFloat = 250
-            frame = CGRect(x: vf.maxX - w - 12, y: vf.minY + 12, width: w, height: h)
-        } else {
-            frame = screen.frame
-        }
-        // Compact never steals focus from what you're typing in; full screen takes keys for Esc.
-        panel = KeyPanel(contentRect: frame, styleMask: compact ? [.borderless, .nonactivatingPanel] : [.borderless],
-                         backing: .buffered, defer: false)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = .screenSaver
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.ignoresMouseEvents = false   // full screen: the whole screen is a break, clicks don't reach apps
-        panel.isReleasedWhenClosed = false
-
-        view.frame = CGRect(origin: .zero, size: frame.size)
-        // Full screen: lay the owl, text and buttons out in the part not covered by the Dock and menu bar.
-        var area = view.bounds
-        if !compact {
-            let vis = screen.visibleFrame
-            area = CGRect(x: vis.minX - frame.minX, y: frame.maxY - vis.maxY, width: vis.width, height: vis.height)
-        }
-        view.scene = Scene(area: area, compact: compact, minutes: minutes)
-        view.onEscape = { [weak self] in self?.finish(.skipped) }
-        view.onClick = { [weak self] p in
-            guard let self = self, let scene = self.view.scene else { return }
-            if scene.skipRect.contains(p) { self.finish(.skipped) }
-            else if scene.snoozeRect.contains(p) { self.finish(.snoozed) }
-        }
-        panel.contentView = view
-    }
-
-    func play() {
-        view.start = Date()
-        if compact { panel.orderFrontRegardless() }
-        else { NSApp.activate(ignoringOtherApps: true); panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(view) }
-        let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            if Date().timeIntervalSince(self.view.start) >= Scene.length { self.finish(.done) }
-            else { self.view.needsDisplay = true }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
-    }
-
-    func abort() { finish(.skipped) }
-
-    private func finish(_ r: Result) {
-        guard timer != nil else { return }
-        timer?.invalidate(); timer = nil
-        panel.orderOut(nil)
-        finished?(r)
-    }
-}
-
-// ------------------------------------------------------------------ menu bar + scheduling
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let test: Bool, preview: Bool
+    private let test: Bool, preview: Bool, updated: Bool
     private var interval: TimeInterval
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
-    private let miNext = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private var miPause: NSMenuItem!, miFull: NSMenuItem!, miSmall: NSMenuItem!
-    private var timer: Timer?
+    private var timer: Timer?, updateTimer: Timer?
     private var nextAt = Date()
     private var paused = false, screenOff = false, locked = false, asleep = false, wasActive = true
     private var overlay: Overlay?
+    private var newVersion: String?, readyUpdate: URL?
 
+    private static let intervals = [15, 20, 30, 45]
     private var active: Bool { !screenOff && !locked && !asleep }
 
-    init(test: Bool, preview: Bool) {
+    init(test: Bool, preview: Bool, updated: Bool) {
         self.test = test
         self.preview = preview
+        self.updated = updated
         interval = TimeInterval((test ? 1 : Settings.intervalMin) * 60)
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        // One owl at a time (a freshly updated copy may overlap the old one for a moment).
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Updater.bundleID)
+            .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
+        if !others.isEmpty && !updated && !test && !preview { NSApp.terminate(nil); return }
+
+        Updater.cleanup()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = Art.menuBarIcon()
         statusItem.button?.toolTip = "OwlBreak" + (test ? " [TEST]" : "")
-
-        miNext.isEnabled = false
-        menu.addItem(miNext)
-        menu.addItem(.separator())
-        menu.addItem(item(T.breakNow, #selector(breakNow)))
-        miPause = item(T.pause, #selector(togglePause)); menu.addItem(miPause)
-        let styleItem = NSMenuItem(title: T.style, action: nil, keyEquivalent: "")
-        let styleMenu = NSMenu()
-        miFull = item(T.full, #selector(setFull)); styleMenu.addItem(miFull)
-        miSmall = item(T.small, #selector(setSmall)); styleMenu.addItem(miSmall)
-        styleItem.submenu = styleMenu
-        menu.addItem(styleItem)
-        menu.addItem(.separator())
-        menu.addItem(item(T.quit, #selector(quit), key: "q"))
         menu.delegate = self
         statusItem.menu = menu
+
+        if !Settings.hasStyle { Settings.compact = askStyle() }
+        let firstRun = !UserDefaults.standard.bool(forKey: "setupdone")
+        if firstRun && !test && !preview {
+            LoginItem.set(true)
+            UserDefaults.standard.set(true, forKey: "setupdone")
+        } else if LoginItem.isEnabled {
+            LoginItem.set(true)   // refresh the path in case the app moved
+        }
 
         watchScreen()
         reset()
         if preview { showBreak() }
+
+        // Update check: 2 minutes after start, then hourly ticks that only act once 24h have passed.
+        let ut = Timer(timeInterval: 120, repeats: false) { [weak self] _ in self?.updateTick() }
+        RunLoop.main.add(ut, forMode: .common)
+        updateTimer = ut
     }
 
-    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
-        let m = NSMenuItem(title: title, action: action, keyEquivalent: key)
-        m.target = self
-        return m
+    // First run: full screen or small popup?
+    private func askStyle() -> Bool {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = "OwlBreak"
+        a.informativeText = L.t(S.ask)
+        a.icon = Art.appIcon()
+        a.addButton(withTitle: L.t(S.full))
+        a.addButton(withTitle: L.t(S.small))
+        return a.runModal() == .alertSecondButtonReturn
     }
 
-    func menuWillOpen(_ menu: NSMenu) {
-        if paused { miNext.title = T.paused }
-        else if !active { miNext.title = T.screenOff }
-        else if overlay != nil { miNext.title = T.inBreak }
-        else { miNext.title = String(format: T.next, Int(ceil(max(0, nextAt.timeIntervalSinceNow) / 60))) }
-        miPause.title = paused ? T.resume : T.pause
-        miFull.state = Settings.compact ? .off : .on
-        miSmall.state = Settings.compact ? .on : .off
+    // ---------------------------------------------------------------- menu (rebuilt every time it opens)
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let status: String
+        if paused { status = L.t(S.paused) }
+        else if !active { status = L.t(S.screenOff) }
+        else if overlay != nil { status = L.t(S.inBreak) }
+        else { status = L.f(S.next, Int(ceil(max(0, nextAt.timeIntervalSinceNow) / 60))) }
+
+        menu.addItem(Item(status))
+        menu.addItem(Item(L.f(S.count, Stats.today, Stats.total)))
+        menu.addItem(Item(L.f(S.streak, Stats.streak)))
+        menu.addItem(Item(L.f(S.week, Stats.week)))
+        menu.addItem(.separator())
+        if let v = newVersion, readyUpdate == nil {
+            menu.addItem(Item(L.f(S.update, v)) { NSWorkspace.shared.open(Updater.page) })
+        }
+        menu.addItem(Item(L.t(S.breakNow)) { [weak self] in self?.showBreak() })
+        menu.addItem(Item(L.t(paused ? S.resume : S.pause)) { [weak self] in self?.togglePause() })
+        menu.addItem(sub(L.t(S.style), [
+            Item(L.t(S.full), checked: !Settings.compact) { Settings.compact = false },
+            Item(L.t(S.small), checked: Settings.compact) { Settings.compact = true },
+        ]))
+        let langTitle = L.t(S.language) + (L.code == "en" ? "" : " (Language)")
+        menu.addItem(sub(langTitle, Lang.codes.enumerated().map { i, c in
+            Item(Lang.names[i], checked: c == L.code) { L.code = c }
+        }))
+        menu.addItem(settingsMenu())
+        menu.addItem(.separator())
+        menu.addItem(Item(L.t(S.exit)) { NSApp.terminate(nil) })
     }
 
-    // Screen off, sleep, lock or fast user switch all pause the count; coming back starts fresh.
+    private func settingsMenu() -> NSMenuItem {
+        let every = sub(L.t(S.every), AppDelegate.intervals.map { m in
+            Item(L.f(S.min, m), checked: m == Settings.intervalMin) { [weak self] in
+                Settings.intervalMin = m
+                guard let self = self, !self.test else { return }
+                self.interval = TimeInterval(m * 60)
+                if self.overlay == nil { self.reset() }
+            }
+        })
+        let hours = Item(L.f(S.hours, Settings.hourLabel(Settings.workStart), Settings.hourLabel(Settings.workEnd)),
+                         checked: Settings.workHoursOnly) { [weak self] in
+            Settings.workHoursOnly.toggle(); if self?.overlay == nil { self?.reset() }
+        }
+        return sub(L.t(S.settings), [
+            every, .separator(),
+            hours, hourMenu(start: true), hourMenu(start: false), .separator(),
+            Item(L.t(S.sound), checked: Settings.sound) { Settings.sound.toggle(); if Settings.sound { Hoot.play() } },
+            Item(L.t(S.startup), checked: LoginItem.isEnabled) { LoginItem.set(!LoginItem.isEnabled) },
+            .separator(),
+            Item(L.t(S.autoUpdate), checked: Settings.autoUpdate) { Settings.autoUpdate.toggle() },
+            Item("OwlBreak v\(Updater.version)"),
+        ])
+    }
+
+    private func hourMenu(start: Bool) -> NSMenuItem {
+        let cur = start ? Settings.workStart : Settings.workEnd
+        let title = L.t(start ? S.startAt : S.endAt) + ": " + Settings.hourLabel(cur)
+        return sub(title, (0..<24).map { h in
+            Item(Settings.hourLabel(h), checked: h == cur) { [weak self] in
+                if start { Settings.workStart = h } else { Settings.workEnd = h }
+                if self?.overlay == nil { self?.reset() }   // re-check the schedule against the new hours
+            }
+        })
+    }
+
+    private func sub(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let m = NSMenu()
+        items.forEach { m.addItem($0) }
+        parent.submenu = m
+        return parent
+    }
+
+    // ---------------------------------------------------------------- screen on/off, sleep, lock
+    // Any of these pauses the count; coming back starts fresh.
     private func watchScreen() {
         let ws = NSWorkspace.shared.notificationCenter
-        ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.screenOff = true; self?.activeChanged() }
-        ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.screenOff = false; self?.activeChanged() }
-        ws.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = true; self?.activeChanged() }
-        ws.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.asleep = false; self?.activeChanged() }
-        ws.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.locked = true; self?.activeChanged() }
-        ws.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.activeChanged() }
+        let pairs: [(Notification.Name, (AppDelegate) -> Void)] = [
+            (NSWorkspace.screensDidSleepNotification, { $0.screenOff = true }),
+            (NSWorkspace.screensDidWakeNotification, { $0.screenOff = false }),
+            (NSWorkspace.willSleepNotification, { $0.asleep = true }),
+            (NSWorkspace.didWakeNotification, { $0.asleep = false }),
+            (NSWorkspace.sessionDidResignActiveNotification, { $0.locked = true }),
+            (NSWorkspace.sessionDidBecomeActiveNotification, { $0.locked = false }),
+        ]
+        for (name, change) in pairs {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self = self else { return }
+                change(self); self.activeChanged()
+            }
+        }
         let dn = DistributedNotificationCenter.default()
-        dn.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = true; self?.activeChanged() }
-        dn.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.activeChanged() }
+        dn.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.locked = true; self?.activeChanged()
+        }
+        dn.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            self?.locked = false; self?.activeChanged()
+        }
     }
 
     private func activeChanged() {
@@ -216,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else { reset() }   // screen came back: eyes have rested, start fresh
     }
 
+    // ---------------------------------------------------------------- scheduling
     private func reset() { nextAt = Date().addingTimeInterval(interval); arm() }
 
     private func arm() {
@@ -232,6 +205,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let now = Date()
         if now < nextAt.addingTimeInterval(-2) { arm(); return }
         if now.timeIntervalSince(nextAt) > 180 { reset(); return }   // missed while asleep
+        if Settings.workHoursOnly && !Settings.inWorkHours(now) {    // outside work hours
+            nextAt = Settings.nextWorkStart(now).addingTimeInterval(interval); arm(); return
+        }
         showBreak()
     }
 
@@ -242,16 +218,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         o.finished = { [weak self] r in
             guard let self = self else { return }
             self.overlay = nil
+            if r == .done { Stats.add() }
+            if let app = self.readyUpdate { self.apply(app) }   // a downloaded update waits for the break to end
             if r == .snoozed { self.nextAt = Date().addingTimeInterval(5 * 60); self.arm() }
             else { self.reset() }   // next break a full interval after this one ends
         }
         overlay = o
+        if Settings.sound { Hoot.play() }
         o.play()
     }
 
-    @objc private func breakNow() { showBreak() }
-    @objc private func togglePause() { paused.toggle(); if paused { timer?.invalidate() } else { reset() } }
-    @objc private func setFull() { Settings.compact = false }
-    @objc private func setSmall() { Settings.compact = true }
-    @objc private func quit() { NSApp.terminate(nil) }
+    private func togglePause() { paused.toggle(); if paused { timer?.invalidate() } else { reset() } }
+
+    // ---------------------------------------------------------------- updates
+    private func updateTick() {
+        let next = Timer(timeInterval: 3600, repeats: false) { [weak self] _ in self?.updateTick() }
+        RunLoop.main.add(next, forMode: .common)
+        updateTimer = next
+        if readyUpdate != nil { return }
+        if !test && Date().timeIntervalSince(Settings.lastUpdateCheck) < 24 * 3600 { return }
+        Settings.lastUpdateCheck = Date()
+        Updater.check(download: Settings.autoUpdate && !test) { [weak self] v, app in
+            guard let self = self else { return }
+            self.newVersion = v
+            if let app = app { self.readyUpdate = app; if self.overlay == nil { self.apply(app) } }
+        }
+    }
+
+    private func apply(_ app: URL) {
+        readyUpdate = nil
+        if Updater.applyAndRelaunch(app) { NSApp.terminate(nil) }   // the new version takes over
+        // otherwise the menu shows "New update available"
+    }
+}
+
+// The owl's "hoo": a short system sound.
+enum Hoot {
+    static func play() { NSSound(named: NSSound.Name("Purr"))?.play() }
 }

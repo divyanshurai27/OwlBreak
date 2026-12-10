@@ -12,9 +12,10 @@ It follows the **20-20-20 rule** eye doctors recommend against digital eye strai
 [![Latest release](https://img.shields.io/github/v/release/divyanshurai27/OwlBreak?label=version&color=7a5230)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/divyanshurai27/OwlBreak/total?color=f5a623)](https://github.com/divyanshurai27/OwlBreak/releases)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-11%2B-000000?logo=apple)](#-mac)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-### [⬇️ Download OwlBreak for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest)
+### [⬇️ Download for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest) · [🍎 Install on Mac](#-mac)
 
 *Free · ~100 KB · No account · No tracking*
 
@@ -78,6 +79,45 @@ To switch, right-click the owl in the tray and choose **Language**. Want to add 
 
 Right-click the tray owl to take a break now, pause, change the style or language, or open **Settings**.
 
+## 🍎 Mac
+
+Open **Terminal** (press `Cmd + Space` and type *Terminal*), paste this line and press Enter:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/divyanshurai27/OwlBreak/main/mac/install.sh | bash
+```
+
+The owl appears in the menu bar at the top of your screen and starts at login. It needs no admin password, and it updates itself the same signed way as on Windows.
+
+<details>
+<summary><b>What does this command do?</b></summary>
+
+It runs [`mac/install.sh`](mac/install.sh), a short script you can read first. The script:
+
+1. downloads `OwlBreak-mac.zip` and its signature from the latest release,
+2. **checks the signature** against the developer's public key and stops if it doesn't match,
+3. puts `OwlBreak.app` in `~/Applications` and opens it.
+
+</details>
+
+<details>
+<summary><b>Prefer not to use Terminal?</b></summary>
+
+Download `OwlBreak-mac.zip` from the [latest release](https://github.com/divyanshurai27/OwlBreak/releases/latest), unzip it and open `OwlBreak.app`. macOS will say it can't verify the developer, because the app isn't notarized by Apple yet. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
+
+</details>
+
+<details>
+<summary><b>Uninstall</b></summary>
+
+```bash
+pkill -x OwlBreak; rm -rf ~/Applications/OwlBreak.app ~/Library/LaunchAgents/io.github.divyanshurai27.owlbreak.plist
+```
+
+</details>
+
+The Mac version has everything except call detection, full-screen game detection and custom GIFs. Those are coming.
+
 ## 🔒 Privacy and security
 
 - **Zero data collection.** Your stats and settings never leave your PC.
@@ -98,10 +138,13 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 <details>
 <summary><b>Releasing a new version (maintainer)</b></summary>
 
-1. Bump `AssemblyVersion` in `OwlBreak.cs`, then run `build.ps1`.
-2. Run `sign.ps1`. It creates `OwlBreak.exe.sig` with the private key in `%USERPROFILE%\.owlbreak`.
-3. Make a GitHub release tagged `v<version>` (for example `v1.2`) and upload **both** `OwlBreak.exe` and `OwlBreak.exe.sig`.
-4. `downloads.ps1` shows download counts.
+1. Bump the version in **both** `OwlBreak.cs` (`AssemblyVersion`) and `mac/Info.plist` (`CFBundleShortVersionString`), then run `build.ps1`.
+2. Push, and download the `OwlBreak-mac` artifact from the **mac** GitHub Actions run (unzip it once to get `OwlBreak-mac.zip`).
+3. Run `sign.ps1 OwlBreak.exe path\to\OwlBreak-mac.zip`. It creates a `.sig` next to each file, using the private key in `%USERPROFILE%\.owlbreak`.
+4. Make a GitHub release tagged `v<version>` (for example `v1.2`) and upload all four files: `OwlBreak.exe`, `OwlBreak.exe.sig`, `OwlBreak-mac.zip` and `OwlBreak-mac.zip.sig`.
+5. `downloads.ps1` shows download counts.
+
+After changing `Strings.cs`, run `node mac/genstrings.js Strings.cs mac/Sources/Strings.swift` so the Mac app gets the same text.
 
 </details>
 

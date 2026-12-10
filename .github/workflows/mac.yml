@@ -16,8 +16,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build OwlBreak.app
         run: bash mac/build.sh
-      - name: Render sample frames
-        run: mac/build/OwlBreak.app/Contents/MacOS/OwlBreak --render-frames "$PWD/mac/build/frames"
+      - name: Render sample frames (English + Hindi)
+        run: |
+          BIN=mac/build/OwlBreak.app/Contents/MacOS/OwlBreak
+          $BIN --render-frames "$PWD/mac/build/frames/en"
+          $BIN --render-frames "$PWD/mac/build/frames/hi" hi
+      - name: Signature check against a real signed release
+        run: |
+          BIN=mac/build/OwlBreak.app/Contents/MacOS/OwlBreak
+          base=https://github.com/divyanshurai27/OwlBreak/releases/download/v1.1
+          curl -fsSL $base/OwlBreak.exe -o /tmp/f && curl -fsSL $base/OwlBreak.exe.sig -o /tmp/f.sig
+          $BIN --verify /tmp/f /tmp/f.sig && echo "app: genuine file accepted"
+          openssl base64 -d -A -in /tmp/f.sig -out /tmp/f.bin
+          openssl dgst -sha256 -verify mac/owlbreak-public.pem -signature /tmp/f.bin /tmp/f && echo "install.sh key: genuine file accepted"
+          printf x >> /tmp/f
+          if $BIN --verify /tmp/f /tmp/f.sig; then echo "FAIL: tampered file accepted"; exit 1; fi
+          echo "app: tampered file rejected"
       - name: Smoke test on screen
         run: bash mac/smoke.sh
       - uses: actions/upload-artifact@v4

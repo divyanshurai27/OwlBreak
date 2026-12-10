@@ -21,7 +21,7 @@ final class Scene {
     init(area: CGRect, compact: Bool, minutes: Int) {
         self.area = area
         self.compact = compact
-        doneText = T.done.replacingOccurrences(of: "20", with: String(minutes))
+        doneText = L.t(S.done).replacingOccurrences(of: "20", with: String(minutes))
         let center = CGPoint(x: area.midX, y: area.minY + area.height * 0.5)
         c = center
         if compact {
@@ -40,7 +40,7 @@ final class Scene {
             bigPx = max(18, area.height * 0.036)
             smallPx = max(12, area.height * 0.021)
             let font = NSFont.systemFont(ofSize: smallPx)
-            let sw = max(Scene.textWidth(T.skip, font), Scene.textWidth(T.snooze, font)) + smallPx * 2
+            let sw = max(Scene.textWidth(L.t(S.skip), font), Scene.textWidth(L.t(S.snooze), font)) + smallPx * 2
             let sh = smallPx * 2.1
             let y0 = area.maxY - area.height * 0.10, gap = smallPx
             skipRect = CGRect(x: center.x - gap / 2 - sw, y: y0, width: sw, height: sh)
@@ -104,7 +104,7 @@ final class Scene {
 
         // text
         let alpha = clamp01(t / 0.5) * clamp01(left / 0.5)
-        let title = t >= 18 ? doneText : (t < 2.6 ? T.hoo : t < 9 ? T.follow : t < 15.6 ? T.far : T.blink)
+        let title = t >= 18 ? doneText : (t < 2.6 ? L.t(S.hoo) : t < 9 ? L.t(S.follow) : t < 15.6 ? L.t(S.far) : L.t(S.blink))
         let bigFont = NSFont.systemFont(ofSize: bigPx, weight: .semibold)
         let maxW = compact ? area.width - 2 * (snoozeRect.width + smallPx * 0.8) : area.width * 0.92   // keep clear of ×
         let fit = min(1, maxW / Scene.textWidth(title, bigFont))
@@ -126,7 +126,7 @@ final class Scene {
             g.setLineWidth(thick)
             g.move(to: CGPoint(x: c.x - barW / 2, y: barY)); g.addLine(to: CGPoint(x: c.x - barW / 2 + done, y: barY)); g.strokePath()
         }
-        Scene.shadowed("\(Int(left.rounded(.up))) \(T.sec)", small, alpha,
+        Scene.shadowed("\(Int(left.rounded(.up))) \(L.t(S.sec))", small, alpha,
                        CGRect(x: area.minX, y: barY - smallPx * 2, width: area.width, height: smallPx * 1.6))
 
         let plate = rgb(0, 0, 0, 150 / 255 * alpha)
@@ -147,8 +147,8 @@ final class Scene {
         } else {
             g.setFillColor(plate)
             g.fill(skipRect); g.fill(snoozeRect)
-            Scene.plain(T.skip, small, alpha, skipRect)
-            Scene.plain(T.snooze, small, alpha, snoozeRect)
+            Scene.plain(L.t(S.skip), small, alpha, skipRect)
+            Scene.plain(L.t(S.snooze), small, alpha, snoozeRect)
         }
     }
 
@@ -200,7 +200,8 @@ final class Scene {
     }
 
     // Developer check: draw sample frames to PNG files without showing anything on screen.
-    static func renderFrames(dir: String) {
+    static func renderFrames(dir: String, lang: String? = nil) {
+        if let lang = lang { L.use(lang) }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         for small in [false, true] {
             let w = small ? 340 : 1280, h = small ? 250 : 720
@@ -303,6 +304,13 @@ enum Art {
         ellipse(g, pupil, 23, 41, 14, 14); ellipse(g, pupil, 63, 41, 14, 14)
         beakShape(g)
         g.restoreGState()
+    }
+
+    static func appIcon() -> NSImage {
+        NSImage(size: NSSize(width: 128, height: 128), flipped: true) { _ in
+            if let g = NSGraphicsContext.current?.cgContext { drawFace(g, size: 128) }
+            return true
+        }
     }
 
     static func menuBarIcon() -> NSImage {
