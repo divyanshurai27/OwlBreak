@@ -15,7 +15,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 // The app version. Bump this for every GitHub release, and tag the release "v" + this (e.g. v1.1).
-[assembly: System.Reflection.AssemblyVersion("1.2")]
+[assembly: System.Reflection.AssemblyVersion("1.3")]
 [assembly: System.Reflection.AssemblyTitle("OwlBreak")]
 
 namespace OwlBreak
