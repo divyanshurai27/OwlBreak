@@ -32,6 +32,7 @@ namespace OwlBreak
             {
                 if (args.Length >= 3) L.Use(args[2]);
                 Scene.RenderFrames(args[1]);
+                WaterScene.RenderFrames(args[1]);
                 return 0;
             }
 
@@ -66,7 +67,7 @@ namespace OwlBreak
                 try { SetProcessDPIAware(); } catch { }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new TrayApp(test, preview, updated));
+                Application.Run(new TrayApp(test, preview, updated, Array.IndexOf(args, "--water") >= 0));
             }
             return 0;
         }
@@ -145,16 +146,33 @@ namespace OwlBreak
         string newVersion;
         bool updateReady;
         static readonly int[] Intervals = { 15, 20, 30, 45 };
+        static readonly int[] WaterIntervals = { 30, 45, 60, 90 }, Goals = { 6, 8, 10, 12 };
+        readonly System.Windows.Forms.Timer waterTimer = new System.Windows.Forms.Timer();
+        readonly ToolStripMenuItem miWaterToday, miWater, miWaterEvery, miGoal;
+        DateTime waterAt;
         DateTime nextAt;
         bool paused, locked, displayOff, suspended, wasActive = true;
         Overlay overlay;
 
         bool Active { get { return !locked && !displayOff && !suspended; } }
 
-        public TrayApp(bool test, bool preview, bool updated)
+        public TrayApp(bool test, bool preview, bool updated, bool previewWater)
         {
             this.test = test;
             interval = TimeSpan.FromMinutes(test ? 1 : Settings.IntervalMin);
+            if (!Settings.HasWater) Settings.Water = !Settings.HasStyle;   // new users: on; existing users: off until they turn it on
+
+            // water break: today's glasses, on/off, how often, daily goal
+            miWaterToday = new ToolStripMenuItem { Enabled = false };
+            miWater = new ToolStripMenuItem { CheckOnClick = true, Checked = Settings.Water };
+            miWater.CheckedChanged += delegate
+            {
+                Settings.Water = miWater.Checked;
+                if (miWater.Checked) ResetWater(); else waterTimer.Stop();
+                UpdateLabels();
+            };
+            miWaterEvery = ChoiceMenu(WaterIntervals, () => Settings.WaterEvery, v => { Settings.WaterEvery = v; ResetWater(); });
+            miGoal = ChoiceMenu(Goals, () => Settings.WaterGoal, v => { Settings.WaterGoal = v; UpdateLabels(); });
 
             miNext = new ToolStripMenuItem { Enabled = false };
             miCount = new ToolStripMenuItem { Enabled = false };
@@ -188,7 +206,8 @@ namespace OwlBreak
             miSound.CheckedChanged += delegate { Settings.Sound = miSound.Checked; if (miSound.Checked) Hoot.Play(); };
             miStartup = new ToolStripMenuItem { CheckOnClick = true };
             miSettings = new ToolStripMenuItem();
-            miSettings.DropDownItems.AddRange(new ToolStripItem[] { miEvery, new ToolStripSeparator(), miCalls, new ToolStripSeparator(), miHours, miStartAt, miEndAt, new ToolStripSeparator(), miSound, miStartup });
+            miSettings.DropDownItems.AddRange(new ToolStripItem[] { miEvery, new ToolStripSeparator(), miCalls, new ToolStripSeparator(), miHours, miStartAt, miEndAt, new ToolStripSeparator(), miSound, miStartup,
+                new ToolStripSeparator(), miWater, miWaterEvery, miGoal });
             miBreak = new ToolStripMenuItem("", null, delegate { ShowBreak(); });
             miPause = new ToolStripMenuItem("", null, delegate { TogglePause(); });
             miFull = new ToolStripMenuItem("", null, delegate { Settings.Compact = false; });
@@ -223,7 +242,7 @@ namespace OwlBreak
             miNote.CheckedChanged += delegate { Settings.UpdateNote = miNote.Checked; };
             miSettings.DropDownItems.AddRange(new ToolStripItem[] { new ToolStripSeparator(), miAuto, miNote, miVersion });
             menu.Items.AddRange(new ToolStripItem[] {
-                miUpdate, miNext, miCount, miStreak, miWeek, new ToolStripSeparator(),
+                miUpdate, miNext, miCount, miStreak, miWeek, miWaterToday, new ToolStripSeparator(),
                 miBreak, miPause, miStyle, miLang, miSettings, new ToolStripSeparator(),
                 miExit
             });
@@ -235,6 +254,7 @@ namespace OwlBreak
             tray.MouseMove += delegate { UpdateLabels(); };
 
             mainTimer.Tick += OnTick;
+            waterTimer.Tick += OnWaterTick;
 
             power = new PowerWatcher();
             power.DisplayChanged += on => { displayOff = !on; ActiveChanged(); };
@@ -247,9 +267,10 @@ namespace OwlBreak
             miStartup.CheckedChanged += delegate { Startup.Set(miStartup.Checked); };
 
             Reset();
+            ResetWater();
             if (first || test)
                 tray.ShowBalloonTip(6000, L.T(S.RunTitle) + (test ? " (test)" : ""), L.F(S.RunBody, interval.TotalMinutes), ToolTipIcon.Info);
-            if (preview) ShowBreak();
+            if (preview) { if (previewWater) ShowWater(); else ShowBreak(); }
 
             if (updated && Settings.UpdateNote)
                 tray.ShowBalloonTip(5000, "OwlBreak", L.F(S.Updated, Updater.Version), ToolTipIcon.Info);
@@ -310,9 +331,10 @@ namespace OwlBreak
             if (!now)
             {
                 mainTimer.Stop();
+                waterTimer.Stop();
                 if (overlay != null) overlay.Abort();
             }
-            else Reset();   // screen came back: eyes have rested, start fresh
+            else { Reset(); ResetWater(); }   // screen came back: eyes have rested, start fresh
         }
 
 
@@ -377,16 +399,86 @@ namespace OwlBreak
                 if (updateReady) ApplyUpdate();   // a downloaded update waits for the break to end
                 if (result == Overlay.Snoozed) { nextAt = DateTime.Now.AddMinutes(5); Arm(); }
                 else Reset();   // next break a full interval after this one ends
+                if (waterAt - DateTime.Now < TimeSpan.FromMinutes(3)) waterAt = DateTime.Now.AddMinutes(3);   // not straight after
+                ArmWater();
             };
             if (Settings.Sound) Hoot.Play();
             overlay.Play();
+        }
+
+        // ---------------------------------------------------------------- water break
+        TimeSpan WaterInterval { get { return TimeSpan.FromMinutes(test ? 2 : Settings.WaterEvery); } }
+
+        void ResetWater() { waterAt = DateTime.Now + WaterInterval; ArmWater(); }
+
+        void ArmWater()
+        {
+            waterTimer.Stop();
+            if (!Settings.Water || paused || !Active || overlay != null) return;
+            double ms = (waterAt - DateTime.Now).TotalMilliseconds;
+            waterTimer.Interval = (int)Math.Max(1000, Math.Min(ms, int.MaxValue));
+            waterTimer.Start();
+        }
+
+        void OnWaterTick(object sender, EventArgs e)
+        {
+            waterTimer.Stop();
+            if (!Settings.Water || paused || !Active || overlay != null) return;   // a finishing break re-arms it
+            DateTime now = DateTime.Now;
+            if (now < waterAt.AddSeconds(-2)) { ArmWater(); return; }
+            if (now - waterAt > TimeSpan.FromMinutes(3)) { ResetWater(); return; }   // missed while asleep
+            if (Settings.WorkHoursOnly && !Settings.InWorkHours(now))
+            { waterAt = Settings.NextWorkStart(now) + WaterInterval; ArmWater(); return; }
+            // never two owls in a row: if the eye break is about to come, have the water after it
+            if (nextAt - now < TimeSpan.FromMinutes(3)) { waterAt = nextAt.AddMinutes(4); ArmWater(); return; }
+            if (Native.FullscreenBusy() || (Settings.PauseInCalls && CallDetector.InUse()))
+            { waterAt = now.AddMinutes(5); ArmWater(); return; }
+            ShowWater();
+        }
+
+        void ShowWater()
+        {
+            if (overlay != null) return;
+            waterTimer.Stop();
+            mainTimer.Stop();
+            int goal = Settings.WaterGoal, today = WaterStats.Today;
+            overlay = new Overlay(Settings.Compact, (area, small) => new WaterScene(area, small, today, goal));
+            overlay.Finished += result =>
+            {
+                overlay = null;
+                if (result == Overlay.Done) WaterStats.Add();
+                if (updateReady) ApplyUpdate();
+                waterAt = DateTime.Now + (result == Overlay.Snoozed ? TimeSpan.FromMinutes(10) : WaterInterval);
+                ArmWater();
+                Arm();   // the eye-break count carries on
+            };
+            if (Settings.Sound) Hoot.Play();
+            overlay.Play();
+        }
+
+        // A submenu of numbers ("{0} min" / "{0} glasses"); the current one is ticked.
+        static ToolStripMenuItem ChoiceMenu(int[] values, Func<int> current, Action<int> pick)
+        {
+            var parent = new ToolStripMenuItem();
+            foreach (int v in values)
+            {
+                int val = v;
+                var item = new ToolStripMenuItem { Tag = val };
+                item.Click += delegate { pick(val); };
+                parent.DropDownItems.Add(item);
+            }
+            parent.DropDownOpening += delegate
+            {
+                foreach (ToolStripMenuItem it in parent.DropDownItems) it.Checked = (int)it.Tag == current();
+            };
+            return parent;
         }
 
         void TogglePause()
         {
             paused = !paused;
             miPause.Text = L.T(paused ? S.Resume : S.Pause);
-            if (paused) mainTimer.Stop(); else Reset();
+            if (paused) { mainTimer.Stop(); waterTimer.Stop(); } else { Reset(); ResetWater(); }
         }
 
         void ApplyTexts()
@@ -411,6 +503,11 @@ namespace OwlBreak
             miExit.Text = L.T(S.Exit);
             miAuto.Text = L.T(S.AutoUpdate);
             miNote.Text = L.T(S.UpdateNote);
+            miWater.Text = L.T(S.Water);
+            miWaterEvery.Text = L.T(S.WaterEvery);
+            foreach (ToolStripMenuItem it in miWaterEvery.DropDownItems) it.Text = L.F(S.Min, it.Tag);
+            miGoal.Text = L.T(S.Goal);
+            foreach (ToolStripMenuItem it in miGoal.DropDownItems) it.Text = L.F(S.GoalN, it.Tag);
             if (newVersion != null) miUpdate.Text = L.F(S.Update, newVersion);
             UpdateLabels();
         }
@@ -430,6 +527,8 @@ namespace OwlBreak
             miCount.Text = L.F(S.Count, stats.Today, stats.Total);
             miStreak.Text = L.F(S.Streak, stats.Streak);
             miWeek.Text = L.F(S.Week, stats.Week);
+            miWaterToday.Text = L.F(S.WaterToday, WaterStats.Today, Settings.WaterGoal);
+            miWaterToday.Visible = Settings.Water;
             if (tray == null) return;
             string tip = "OwlBreak" + (test ? " [TEST]" : "") + " - " + status;
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
@@ -438,6 +537,7 @@ namespace OwlBreak
         protected override void ExitThreadCore()
         {
             mainTimer.Stop();
+            waterTimer.Stop();
             updateTimer.Stop();
             if (overlay != null) overlay.Abort();
             power.Dispose();
@@ -913,6 +1013,20 @@ namespace OwlBreak
         public static bool WorkHoursOnly { get { return Flag("workhours", false); } set { SetFlag("workhours", value); } }
         public static bool Sound { get { return Flag("sound", false); } set { SetFlag("sound", value); } }
 
+        // Water break: on for new users; people updating from an older version find it off in Settings.
+        public static bool HasWater { get { return Get("water", null) != null; } }
+        public static bool Water { get { return Flag("water", true); } set { SetFlag("water", value); } }
+        public static int WaterEvery
+        {
+            get { int v; return int.TryParse(Get("waterevery", "60"), out v) && v > 0 ? v : 60; }
+            set { Put("waterevery", value.ToString()); }
+        }
+        public static int WaterGoal
+        {
+            get { int v; return int.TryParse(Get("watergoal", "8"), out v) && v > 0 && v <= 20 ? v : 8; }
+            set { Put("watergoal", value.ToString()); }
+        }
+
         // Work hours, whole hours 0–23. Default 9 AM to 7 PM. Start after end means overnight (e.g. 10 PM – 6 AM).
         public static int WorkStart { get { return Hour("workstart", 9); } set { Put("workstart", value.ToString()); } }
         public static int WorkEnd { get { return Hour("workend", 19); } set { Put("workend", value.ToString()); } }
@@ -1059,7 +1173,7 @@ namespace OwlBreak
     {
         public const int Done = 0, Skipped = 1, Snoozed = 2;
         public event Action<int> Finished;
-        readonly Scene scene;
+        readonly IBreakScene scene;
         readonly Stopwatch sw = new Stopwatch();
         readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer { Interval = 33 };
         readonly bool compact;
@@ -1079,7 +1193,10 @@ namespace OwlBreak
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr obj);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
 
-        public Overlay(bool compact, int minutes)
+        public Overlay(bool compact, int minutes) : this(compact, (area, small) => new Scene(area, small, minutes)) { }
+
+        // make: builds what to play for the given area (full screen or popup).
+        public Overlay(bool compact, Func<Rectangle, bool, IBreakScene> make)
         {
             this.compact = compact;
             // Small popup: fully see-through, clicks pass through empty areas.
@@ -1098,13 +1215,13 @@ namespace OwlBreak
                 Rectangle wa = Screen.PrimaryScreen.WorkingArea;
                 int w = (int)(340 * k), h = (int)(250 * k), m = (int)(16 * k);
                 Bounds = new Rectangle(wa.Right - w - m, wa.Bottom - h - m, w, h);
-                scene = new Scene(new Rectangle(0, 0, w, h), true, minutes);
+                scene = make(new Rectangle(0, 0, w, h), true);
             }
             else
             {
                 Rectangle v = SystemInformation.VirtualScreen, p = Screen.PrimaryScreen.Bounds;
                 Bounds = v;
-                scene = new Scene(new Rectangle(p.X - v.X, p.Y - v.Y, p.Width, p.Height), false, minutes);
+                scene = make(new Rectangle(p.X - v.X, p.Y - v.Y, p.Width, p.Height), false);
             }
             anim.Tick += OnAnim;
         }
@@ -1137,13 +1254,13 @@ namespace OwlBreak
         void OnAnim(object sender, EventArgs e)
         {
             double t = sw.Elapsed.TotalSeconds;
-            if (t >= Scene.Length) { End(Done); return; }
+            if (t >= scene.Duration) { End(scene.EndResult); return; }
             Render(t);
         }
 
         void Render(double t)
         {
-            double fade = Math.Max(0, Math.Min(1, Math.Min(t / 0.5, (Scene.Length - t) / 0.6)));
+            double fade = Math.Max(0, Math.Min(1, Math.Min(t / 0.5, (scene.Duration - t) / 0.6)));
             using (var g = Graphics.FromImage(frame)) { g.Clear(clear); scene.Draw(g, t); }
 
             IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen);
@@ -1172,8 +1289,8 @@ namespace OwlBreak
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
-            if (scene.SkipRect.Contains(e.Location)) End(Skipped);
-            else if (scene.SnoozeRect.Contains(e.Location)) End(Snoozed);
+            int r = scene.Hit(e.Location, sw.Elapsed.TotalSeconds);
+            if (r >= 0) End(r);
             base.OnMouseClick(e);
         }
 
@@ -1196,9 +1313,17 @@ namespace OwlBreak
     }
 
     // ------------------------------------------------------------------ what the break looks like
-    class Scene : IDisposable
+    class Scene : IBreakScene
     {
         public const double Length = 20.0;
+        public double Duration { get { return Length; } }
+        public int EndResult { get { return Overlay.Done; } }
+        public int Hit(Point p, double t)
+        {
+            if (SkipRect.Contains(p)) return Overlay.Skipped;
+            if (SnoozeRect.Contains(p)) return Overlay.Snoozed;
+            return -1;
+        }
         public static readonly Color Bg = Color.FromArgb(11, 18, 32);
         static readonly Color Accent = Color.FromArgb(94, 200, 168), Muted = Color.FromArgb(150, 170, 185);
 

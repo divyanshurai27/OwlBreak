@@ -1,6 +1,6 @@
 // OwlBreak for macOS: entry point.
 //   --test                     1-minute interval
-//   --preview                  show a break right away
+//   --preview                  show a break right away (add --water for the water break)
 //   --render-frames dir [lang] write sample frames as PNG and exit (CI checks the drawing)
 //   --verify file sig          exit 0 if the file's signature matches the built-in public key
 import Cocoa
@@ -8,6 +8,7 @@ import Cocoa
 let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--render-frames"), i + 1 < args.count {
     Scene.renderFrames(dir: args[i + 1], lang: i + 2 < args.count ? args[i + 2] : nil)
+    WaterScene.renderFrames(dir: args[i + 1])
     exit(0)
 }
 if let i = args.firstIndex(of: "--verify"), i + 2 < args.count {
@@ -17,7 +18,8 @@ if let i = args.firstIndex(of: "--verify"), i + 2 < args.count {
 }
 
 let app = NSApplication.shared
-let delegate = AppDelegate(test: args.contains("--test"), preview: args.contains("--preview"), updated: args.contains("--updated"))
+let delegate = AppDelegate(test: args.contains("--test"), preview: args.contains("--preview"), updated: args.contains("--updated"),
+                           water: args.contains("--water"))
 app.delegate = delegate
 app.setActivationPolicy(.accessory)   // menu bar only, no Dock icon
 app.run()

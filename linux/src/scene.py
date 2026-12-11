@@ -116,6 +116,19 @@ class Scene:
             self.snooze = Rect(self.cx + gap / 2, y0, sw, sh)
         self.owl_w = self.owl_h
 
+    def duration(self):
+        return LENGTH
+
+    def end_result(self):
+        return 'done'
+
+    def hit(self, x, y, t):
+        if self.skip.contains(x, y):
+            return 'skipped'
+        if self.snooze.contains(x, y):
+            return 'snoozed'
+        return None
+
     def draw(self, cr, t):
         left = max(0.0, LENGTH - t)
         a = self.area

@@ -3,13 +3,15 @@ import time
 import cairo
 from gi.repository import Gdk, GLib, Gtk
 
-from scene import LENGTH, Scene
+from scene import Scene
 
 DONE, SKIPPED, SNOOZED = 'done', 'skipped', 'snoozed'
 
 
 class Overlay:
-    def __init__(self, compact, minutes, finished):
+    def __init__(self, compact, minutes, finished, make=None):
+        """make(area, compact) builds what to play; default is the eye break."""
+        make = make or (lambda area, small: Scene(area, small, minutes))
         self.compact = compact
         self.finished = finished
         self.timer = None
@@ -50,7 +52,7 @@ class Overlay:
             win.fullscreen()
             # lay the owl, text and buttons out in the part not covered by panels and docks
             area = (wa.x - geo.x, wa.y - geo.y, wa.width, wa.height)
-        self.scene = Scene(area, compact, minutes)
+        self.scene = make(area, compact)
 
         win.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.KEY_PRESS_MASK)
         win.connect('draw', self._draw)
@@ -81,10 +83,9 @@ class Overlay:
         return True
 
     def _click(self, w, ev):
-        if self.scene.skip.contains(ev.x, ev.y):
-            self.finish(SKIPPED)
-        elif self.scene.snooze.contains(ev.x, ev.y):
-            self.finish(SNOOZED)
+        r = self.scene.hit(ev.x, ev.y, time.monotonic() - self.start)
+        if r:
+            self.finish(r)
         return True
 
     def _key(self, w, ev):
@@ -100,9 +101,9 @@ class Overlay:
         self.timer = GLib.timeout_add(16, self._tick)
 
     def _tick(self):
-        if time.monotonic() - self.start >= LENGTH:
+        if time.monotonic() - self.start >= self.scene.duration():
             self.timer = None
-            self.finish(DONE)
+            self.finish(self.scene.end_result())
             return False
         self.win.queue_draw()
         return True

@@ -35,6 +35,20 @@ sleep 20; shot 4-popup-finished;        alive "still running after the break end
 sleep 70; shot 5-next-break;            alive "next break came back on its own (1-minute test interval)"
 kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
 
+# --- 3. water break: full screen, then the small popup; each ends by itself after ~9 s
+defaults write $DOMAIN water -bool true
+defaults write $DOMAIN compact -bool false
+"$BIN" --preview --water > "$OUT/water-full.log" 2>&1 &
+PID=$!
+sleep 4;  shot 6-water-full;            alive "full screen water break is showing"
+sleep 8;  shot 7-water-full-ended;      alive "still running after the water break"
+kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
+defaults write $DOMAIN compact -bool true
+"$BIN" --preview --water > "$OUT/water-popup.log" 2>&1 &
+PID=$!
+sleep 4;  shot 8-water-popup;           alive "water popup is showing"
+kill "$PID" 2>/dev/null; wait "$PID" 2>/dev/null
+
 defaults delete $DOMAIN 2>/dev/null
 cat "$OUT"/*.log
 exit $fail

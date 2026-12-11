@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # OwlBreak for Linux: entry point.
 #   --test                     1-minute interval
-#   --preview                  show a break right away
+#   --preview                  show a break right away (add --water for the water break)
 #   --render-frames dir [lang] write sample frames as PNG and exit (CI checks the drawing)
 #   --verify file sig          exit 0 if the file's signature matches the built-in public key
 import os
@@ -24,7 +24,9 @@ def main():
     if '--render-frames' in args:
         i = args.index('--render-frames')
         from scene import render_frames
+        from water import render_frames as water_frames
         render_frames(args[i + 1], args[i + 2] if i + 2 < len(args) else None)
+        water_frames(args[i + 1])
         return
 
     # On Wayland, windows can't place themselves or stay on top; XWayland lets the popup sit in the corner.
@@ -35,7 +37,7 @@ def main():
     except (ImportError, ValueError) as e:
         sys.stderr.write('OwlBreak needs Python GTK 3 (python3-gi, gir1.2-gtk-3.0): %s\n' % e)
         sys.exit(1)
-    App('--test' in args, '--preview' in args, '--updated' in args).run([sys.argv[0]])
+    App('--test' in args, '--preview' in args, '--updated' in args, '--water' in args).run([sys.argv[0]])
 
 
 if __name__ == '__main__':

@@ -14,7 +14,10 @@ final class Item: NSMenuItem {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let test: Bool, preview: Bool, updated: Bool
+    private let test: Bool, preview: Bool, updated: Bool, previewWater: Bool
+    private var waterTimer: Timer?
+    private var waterAt = Date()
+    private static let waterIntervals = [30, 45, 60, 90], goals = [6, 8, 10, 12]
     private var interval: TimeInterval
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
@@ -27,7 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let intervals = [15, 20, 30, 45]
     private var active: Bool { !screenOff && !locked && !asleep }
 
-    init(test: Bool, preview: Bool, updated: Bool) {
+    init(test: Bool, preview: Bool, updated: Bool, water: Bool = false) {
+        self.previewWater = water
         self.test = test
         self.preview = preview
         self.updated = updated
@@ -47,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
 
+        if !Settings.hasWater { Settings.water = !Settings.hasStyle }   // new users: on; existing: off until turned on
         if !Settings.hasStyle { Settings.compact = askStyle() }
         let firstRun = !UserDefaults.standard.bool(forKey: "setupdone")
         if firstRun && !test && !preview {
@@ -58,7 +63,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         watchScreen()
         reset()
-        if preview { showBreak() }
+        resetWater()
+        if preview { if previewWater { showWater() } else { showBreak() } }
 
         // Update check: 2 minutes after start, then hourly ticks that only act once 24h have passed.
         let ut = Timer(timeInterval: 120, repeats: false) { [weak self] _ in self?.updateTick() }
@@ -91,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(Item(L.f(S.count, Stats.today, Stats.total)))
         menu.addItem(Item(L.f(S.streak, Stats.streak)))
         menu.addItem(Item(L.f(S.week, Stats.week)))
+        if Settings.water { menu.addItem(Item(L.f(S.waterToday, WaterStats.today, Settings.waterGoal))) }
         menu.addItem(.separator())
         if let v = newVersion, readyUpdate == nil {
             menu.addItem(Item(L.f(S.update, v)) { NSWorkspace.shared.open(Updater.page) })
@@ -128,6 +135,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hours, hourMenu(start: true), hourMenu(start: false), .separator(),
             Item(L.t(S.sound), checked: Settings.sound) { Settings.sound.toggle(); if Settings.sound { Hoot.play() } },
             Item(L.t(S.startup), checked: LoginItem.isEnabled) { LoginItem.set(!LoginItem.isEnabled) },
+            .separator(),
+            Item(L.t(S.water), checked: Settings.water) { [weak self] in
+                Settings.water.toggle()
+                if Settings.water { self?.resetWater() } else { self?.waterTimer?.invalidate() }
+            },
+            sub(L.t(S.waterEvery), AppDelegate.waterIntervals.map { m in
+                Item(L.f(S.min, m), checked: m == Settings.waterEvery) { [weak self] in Settings.waterEvery = m; self?.resetWater() }
+            }),
+            sub(L.t(S.goal), AppDelegate.goals.map { n in
+                Item(L.f(S.goalN, n), checked: n == Settings.waterGoal) { Settings.waterGoal = n }
+            }),
             .separator(),
             Item(L.t(S.autoUpdate), checked: Settings.autoUpdate) { Settings.autoUpdate.toggle() },
             Item("OwlBreak v\(Updater.version)"),
@@ -184,8 +202,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let now = active
         if now == wasActive { return }
         wasActive = now
-        if !now { timer?.invalidate(); overlay?.abort() }
-        else { reset() }   // screen came back: eyes have rested, start fresh
+        if !now { timer?.invalidate(); waterTimer?.invalidate(); overlay?.abort() }
+        else { reset(); resetWater() }   // screen came back: eyes have rested, start fresh
     }
 
     // ---------------------------------------------------------------- scheduling
@@ -222,13 +240,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let app = self.readyUpdate { self.apply(app) }   // a downloaded update waits for the break to end
             if r == .snoozed { self.nextAt = Date().addingTimeInterval(5 * 60); self.arm() }
             else { self.reset() }   // next break a full interval after this one ends
+            if self.waterAt.timeIntervalSinceNow < 180 { self.waterAt = Date().addingTimeInterval(180) }   // not straight after
+            self.armWater()
         }
         overlay = o
         if Settings.sound { Hoot.play() }
         o.play()
     }
 
-    private func togglePause() { paused.toggle(); if paused { timer?.invalidate() } else { reset() } }
+    private func togglePause() {
+        paused.toggle()
+        if paused { timer?.invalidate(); waterTimer?.invalidate() } else { reset(); resetWater() }
+    }
+
+    // ---------------------------------------------------------------- water break
+    private var waterInterval: TimeInterval { TimeInterval((test ? 2 : Settings.waterEvery) * 60) }
+
+    private func resetWater() { waterAt = Date().addingTimeInterval(waterInterval); armWater() }
+
+    private func armWater() {
+        waterTimer?.invalidate()
+        if !Settings.water || paused || !active || overlay != nil { return }
+        let t = Timer(timeInterval: max(1, waterAt.timeIntervalSinceNow), repeats: false) { [weak self] _ in self?.waterTick() }
+        t.tolerance = 5
+        RunLoop.main.add(t, forMode: .common)
+        waterTimer = t
+    }
+
+    private func waterTick() {
+        if !Settings.water || paused || !active || overlay != nil { return }   // a finishing break re-arms it
+        let now = Date()
+        if now < waterAt.addingTimeInterval(-2) { armWater(); return }
+        if now.timeIntervalSince(waterAt) > 180 { resetWater(); return }   // missed while asleep
+        if Settings.workHoursOnly && !Settings.inWorkHours(now) {
+            waterAt = Settings.nextWorkStart(now).addingTimeInterval(waterInterval); armWater(); return
+        }
+        // never two owls in a row: if the eye break is about to come, have the water after it
+        if nextAt.timeIntervalSince(now) < 180 { waterAt = nextAt.addingTimeInterval(240); armWater(); return }
+        showWater()
+    }
+
+    private func showWater() {
+        if overlay != nil { return }
+        timer?.invalidate(); waterTimer?.invalidate()
+        let glasses = WaterStats.today, goal = Settings.waterGoal
+        let o = Overlay(compact: Settings.compact) { area, small in WaterScene(area: area, compact: small, glasses: glasses, goal: goal) }
+        o.finished = { [weak self] r in
+            guard let self = self else { return }
+            self.overlay = nil
+            if r == .done { WaterStats.add() }
+            if let app = self.readyUpdate { self.apply(app) }
+            self.waterAt = Date().addingTimeInterval(r == .snoozed ? 600 : self.waterInterval)
+            self.armWater()
+            self.arm()   // the eye-break count carries on
+        }
+        overlay = o
+        if Settings.sound { Hoot.play() }
+        o.play()
+    }
 
     // ---------------------------------------------------------------- updates
     private func updateTick() {

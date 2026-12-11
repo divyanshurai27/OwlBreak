@@ -40,6 +40,11 @@ enum Settings {
     static var workStart: Int { get { int("workstart", 9) } set { d.set(newValue, forKey: "workstart") } }
     static var workEnd: Int { get { int("workend", 19) } set { d.set(newValue, forKey: "workend") } }
     static var sound: Bool { get { flag("sound", false) } set { d.set(newValue, forKey: "sound") } }
+    // Water break: on for new users; people updating from an older version find it off in Settings.
+    static var hasWater: Bool { d.object(forKey: "water") != nil }
+    static var water: Bool { get { flag("water", true) } set { d.set(newValue, forKey: "water") } }
+    static var waterEvery: Int { get { max(1, int("waterevery", 60)) } set { d.set(newValue, forKey: "waterevery") } }
+    static var waterGoal: Int { get { min(20, max(1, int("watergoal", 8))) } set { d.set(newValue, forKey: "watergoal") } }
     static var autoUpdate: Bool { get { flag("autoupdate", true) } set { d.set(newValue, forKey: "autoupdate") } }
     static var lastUpdateCheck: Date {
         get { d.object(forKey: "updatecheck") as? Date ?? .distantPast }

@@ -17,8 +17,11 @@ from strings import CODES, NAMES, S
 from support import (APP_ID, ICON, L, LoginItem, Settings, Stats, Updater, hoot, hour_label,
                      write_launcher)
 from version import VERSION
+from water import WaterScene, WaterStats
 
 INTERVALS = (15, 20, 30, 45)
+WATER_INTERVALS = (30, 45, 60, 90)
+GOALS = (6, 8, 10, 12)
 
 
 def set_icon(win):
@@ -39,10 +42,13 @@ def _indicator_module():
 
 
 class App(Gtk.Application):
-    def __init__(self, test, preview, updated):
+    def __init__(self, test, preview, updated, preview_water=False):
         flags = Gio.ApplicationFlags.NON_UNIQUE if (test or preview) else Gio.ApplicationFlags.FLAGS_NONE
         super().__init__(application_id=APP_ID, flags=flags)
         self.test, self.preview, self.updated = test, preview, updated
+        self.preview_water = preview_water
+        self.water_timer = None
+        self.water_at = time.time()
         self.interval = (1 if test else max(1, int(Settings.interval))) * 60
         self.started = False
         self.timer = None
@@ -74,6 +80,8 @@ class App(Gtk.Application):
         except OSError:
             pass
 
+        if 'water' not in Settings._d:
+            Settings.water = Settings.compact is None
         if Settings.compact is None:
             Settings.compact = self.ask_style()
         if not Settings.setupdone and not self.test and not self.preview:
@@ -85,8 +93,12 @@ class App(Gtk.Application):
         self.make_tray()
         self.watch_screen()
         self.reset()
+        self.reset_water()
         if self.preview:
-            self.show_break()
+            if self.preview_water:
+                self.show_water()
+            else:
+                self.show_break()
         GLib.timeout_add_seconds(30, self.refresh)
         GLib.timeout_add_seconds(120, self.update_tick)
 
@@ -186,6 +198,8 @@ class App(Gtk.Application):
         add(self._item(L.f(S.Count, Stats.today(), Stats.total())))
         add(self._item(L.f(S.Streak, Stats.streak())))
         add(self._item(L.f(S.Week, Stats.week())))
+        if Settings.water:
+            add(self._item(L.f(S.WaterToday, WaterStats.today(), Settings.watergoal)))
         add(Gtk.SeparatorMenuItem())
         if self.new_version and not self.ready_update:
             add(self._item(L.f(S.Update, self.new_version), self.open_page))
@@ -217,6 +231,17 @@ class App(Gtk.Application):
             if self.overlay is None:
                 self.reset()
 
+        def toggle_water():
+            Settings.water = not Settings.water
+            if Settings.water:
+                self.reset_water()
+            else:
+                self.cancel_water()
+
+        def set_water_every(m):
+            Settings.waterevery = m
+            self.reset_water()
+
         def toggle_sound():
             Settings.sound = not Settings.sound
             if Settings.sound:
@@ -231,6 +256,12 @@ class App(Gtk.Application):
             hours, self.hour_menu(True), self.hour_menu(False), Gtk.SeparatorMenuItem(),
             self._item(L.t(S.Sound), toggle_sound, bool(Settings.sound)),
             self._item(L.t(S.Startup), lambda: LoginItem.set(not LoginItem.enabled()), LoginItem.enabled()),
+            Gtk.SeparatorMenuItem(),
+            self._item(L.t(S.Water), toggle_water, bool(Settings.water)),
+            self._sub(L.t(S.WaterEvery), [self._item(L.f(S.Min, m), (lambda m=m: set_water_every(m)), m == Settings.waterevery, True)
+                                          for m in WATER_INTERVALS]),
+            self._sub(L.t(S.Goal), [self._item(L.f(S.GoalN, g), (lambda g=g: setattr(Settings, 'watergoal', g)), g == Settings.watergoal, True)
+                                    for g in GOALS]),
             Gtk.SeparatorMenuItem(),
             self._item(L.t(S.AutoUpdate), lambda: setattr(Settings, 'autoupdate', not Settings.autoupdate),
                        bool(Settings.autoupdate)),
@@ -266,6 +297,8 @@ class App(Gtk.Application):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         lines = [self.status_text(), L.f(S.Count, Stats.today(), Stats.total()),
                  L.f(S.Streak, Stats.streak()), L.f(S.Week, Stats.week())]
+        if Settings.water:
+            lines.append(L.f(S.WaterToday, WaterStats.today(), Settings.watergoal))
         lab = Gtk.Label(label='\n'.join(lines))
         lab.set_xalign(0)
         box.pack_start(lab, False, False, 0)
@@ -312,10 +345,12 @@ class App(Gtk.Application):
         self.was_active = now
         if not now:
             self.cancel_timer()
+            self.cancel_water()
             if self.overlay:
                 self.overlay.abort()
         else:
             self.reset()   # screen came back: eyes have rested, start fresh
+            self.reset_water()
         self.rebuild()
 
     # ---------------------------------------------------------------- scheduling
@@ -372,14 +407,82 @@ class App(Gtk.Application):
             self.arm()
         else:
             self.reset()   # next break a full interval after this one ends
+        if self.water_at - time.time() < 180:
+            self.water_at = time.time() + 180   # not straight after
+        self.arm_water()
+        self.rebuild()
+
+    # ---------------------------------------------------------------- water break
+    def water_interval(self):
+        return 120 if self.test else max(1, int(Settings.waterevery)) * 60
+
+    def cancel_water(self):
+        if self.water_timer:
+            GLib.source_remove(self.water_timer)
+            self.water_timer = None
+
+    def reset_water(self):
+        self.water_at = time.time() + self.water_interval()
+        self.arm_water()
+
+    def arm_water(self):
+        self.cancel_water()
+        if not Settings.water or self.paused or not self.active or self.overlay is not None:
+            return
+        self.water_timer = GLib.timeout_add_seconds(max(1, int(self.water_at - time.time())), self.water_tick)
+
+    def water_tick(self):
+        self.water_timer = None
+        if not Settings.water or self.paused or not self.active or self.overlay is not None:
+            return False   # a finishing break re-arms it
+        now = time.time()
+        if now < self.water_at - 2:
+            self.arm_water()
+        elif now - self.water_at > 180:
+            self.reset_water()   # missed while asleep
+        elif Settings.workhours and not Settings.in_work_hours(datetime.datetime.now()):
+            start = Settings.next_work_start(datetime.datetime.now())
+            self.water_at = start.timestamp() + self.water_interval()
+            self.arm_water()
+        elif self.next_at - now < 180:   # the eye break is about to come: have the water after it
+            self.water_at = self.next_at + 240
+            self.arm_water()
+        else:
+            self.show_water()
+        return False
+
+    def show_water(self):
+        if self.overlay is not None:
+            return
+        self.cancel_timer()
+        self.cancel_water()
+        glasses, goal = WaterStats.today(), int(Settings.watergoal)
+        self.overlay = Overlay(bool(Settings.compact), self.interval // 60, self.water_finished,
+                               lambda area, small: WaterScene(area, small, glasses, goal))
+        if Settings.sound:
+            hoot()
+        self.overlay.play()
+        self.rebuild()
+
+    def water_finished(self, result):
+        self.overlay = None
+        if result == DONE:
+            WaterStats.add()
+        if self.ready_update:
+            self.apply_update()
+        self.water_at = time.time() + (600 if result == SNOOZED else self.water_interval())
+        self.arm_water()
+        self.arm()   # the eye-break count carries on
         self.rebuild()
 
     def toggle_pause(self):
         self.paused = not self.paused
         if self.paused:
             self.cancel_timer()
+            self.cancel_water()
         else:
             self.reset()
+            self.reset_water()
 
     def open_page(self):
         try:
@@ -388,6 +491,7 @@ class App(Gtk.Application):
             pass
 
     def quit_app(self):
+        self.cancel_water()
         if self.overlay:
             self.overlay.abort()
         self.release()

@@ -47,7 +47,7 @@ def _save(name, d):
 # ------------------------------------------------------------------ settings
 class _Settings:
     DEFAULTS = {'interval': 20, 'compact': None, 'workhours': False, 'workstart': 9, 'workend': 19,
-                'sound': False, 'autoupdate': True, 'updatecheck': 0, 'lang': 'en', 'setupdone': False}
+                'sound': False, 'autoupdate': True, 'water': True, 'waterevery': 60, 'watergoal': 8, 'updatecheck': 0, 'lang': 'en', 'setupdone': False}
 
     def __init__(self):
         self._d = _load('settings.json')

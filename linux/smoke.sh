@@ -49,7 +49,29 @@ pid=$!
 sleep 5; shot 5-popup
 sleep 20; shot 6-popup-gone
 sleep 70; shot 7-popup-again
+kill $pid 2>/dev/null; sleep 1
+
+# 4. water break, full screen: tap "Drank it" and the glass is counted
+echo '{"compact": false, "setupdone": true, "water": true}' > "$HOME/.config/OwlBreak/settings.json"
+$app --preview --water >>"$log" 2>&1 &
+pid=$!
+sleep 4; shot 8-water-full
+xdotool mousemove 600 737 click 1
+sleep 0.8; shot 9-water-full-drank
+sleep 3; shot 10-water-full-gone
+kill $pid 2>/dev/null; sleep 1
+
+# 5. water break, small popup
+echo '{"compact": true, "setupdone": true, "water": true}' > "$HOME/.config/OwlBreak/settings.json"
+$app --preview --water >>"$log" 2>&1 &
+pid=$!
+sleep 4; shot 11-water-popup
+xdotool mousemove 1228 768 click 1
+sleep 0.8; shot 12-water-popup-drank
+sleep 3
 kill $pid 2>/dev/null
+echo "water: $(cat "$HOME/.config/OwlBreak/water.json" 2>/dev/null)" | tee "$out/water-count.txt"
+
 cat "$HOME/.config/OwlBreak/stats.json" 2>/dev/null && echo
 ls "$HOME/.config/autostart" "$HOME/.local/share/applications" 2>/dev/null
 echo "--- app log ---"; cat "$log"

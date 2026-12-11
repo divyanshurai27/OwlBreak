@@ -153,14 +153,14 @@ final class Scene {
     }
 
     // Centered text in a rectangle.
-    private static func plain(_ s: String, _ font: NSFont, _ alpha: CGFloat, _ r: CGRect, color: NSColor = .white) {
+    static func plain(_ s: String, _ font: NSFont, _ alpha: CGFloat, _ r: CGRect, color: NSColor = .white) {
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color.withAlphaComponent(alpha * color.alphaComponent)]
         let size = (s as NSString).size(withAttributes: attrs)
         (s as NSString).draw(at: CGPoint(x: r.midX - size.width / 2, y: r.midY - size.height / 2), withAttributes: attrs)
     }
 
     // Text with a soft dark outline so it reads on any wallpaper or window.
-    private static func shadowed(_ s: String, _ font: NSFont, _ alpha: CGFloat, _ r: CGRect) {
+    static func shadowed(_ s: String, _ font: NSFont, _ alpha: CGFloat, _ r: CGRect) {
         let d = max(1.5, font.pointSize * 0.06)
         let shade = NSColor(white: 0, alpha: 150 / 255)
         for o in [CGPoint(x: -d, y: 0), CGPoint(x: d, y: 0), CGPoint(x: 0, y: -d), CGPoint(x: 0, y: d), CGPoint(x: d, y: d)] {
@@ -225,6 +225,16 @@ final class Scene {
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
             }
         }
+    }
+}
+
+extension Scene: BreakScene {
+    var duration: Double { Scene.length }
+    var endResult: Overlay.Result { .done }
+    func hit(_ p: CGPoint, time: Double) -> Overlay.Result? {
+        if skipRect.contains(p) { return .skipped }
+        if snoozeRect.contains(p) { return .snoozed }
+        return nil
     }
 }
 

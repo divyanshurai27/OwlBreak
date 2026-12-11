@@ -7,7 +7,7 @@ final class KeyPanel: NSPanel {
 }
 
 final class OverlayView: NSView {
-    var scene: Scene!
+    var scene: BreakScene!
     var start = Date()
     var onClick: ((CGPoint) -> Void)?
     var onEscape: (() -> Void)?
@@ -35,7 +35,12 @@ final class Overlay {
     private var timer: Timer?
     private let compact: Bool
 
-    init(compact: Bool, minutes: Int) {
+    convenience init(compact: Bool, minutes: Int) {
+        self.init(compact: compact) { area, small in Scene(area: area, compact: small, minutes: minutes) }
+    }
+
+    /// make: builds what to play for the given area (full screen or popup).
+    init(compact: Bool, make: (CGRect, Bool) -> BreakScene) {
         self.compact = compact
         let screen = NSScreen.main ?? NSScreen.screens[0]
         let frame: CGRect
@@ -63,12 +68,11 @@ final class Overlay {
             let vis = screen.visibleFrame
             area = CGRect(x: vis.minX - frame.minX, y: frame.maxY - vis.maxY, width: vis.width, height: vis.height)
         }
-        view.scene = Scene(area: area, compact: compact, minutes: minutes)
+        view.scene = make(area, compact)
         view.onEscape = { [weak self] in self?.finish(.skipped) }
         view.onClick = { [weak self] p in
             guard let self = self, let scene = self.view.scene else { return }
-            if scene.skipRect.contains(p) { self.finish(.skipped) }
-            else if scene.snoozeRect.contains(p) { self.finish(.snoozed) }
+            if let r = scene.hit(p, time: Date().timeIntervalSince(self.view.start)) { self.finish(r) }
         }
         panel.contentView = view
     }
@@ -79,7 +83,7 @@ final class Overlay {
         else { NSApp.activate(ignoringOtherApps: true); panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(view) }
         let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            if Date().timeIntervalSince(self.view.start) >= Scene.length { self.finish(.done) }
+            if Date().timeIntervalSince(self.view.start) >= self.view.scene.duration { self.finish(self.view.scene.endResult) }
             else { self.view.needsDisplay = true }
         }
         RunLoop.main.add(t, forMode: .common)
