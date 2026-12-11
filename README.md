@@ -11,12 +11,12 @@ It follows the **20-20-20 rule** eye doctors recommend against digital eye strai
 
 [![Latest release](https://img.shields.io/github/v/release/divyanshurai27/OwlBreak?label=version&color=7a5230)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/divyanshurai27/OwlBreak/total?color=f5a623)](https://github.com/divyanshurai27/OwlBreak/releases)
-[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://github.com/divyanshurai27/OwlBreak/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows)](https://github.com/divyanshurai27/OwlBreak/releases/latest/download/OwlBreak.exe)
 [![macOS](https://img.shields.io/badge/macOS-11%2B-000000?logo=apple)](#-mac)
 [![Linux](https://img.shields.io/badge/Linux-GTK-FCC624?logo=linux&logoColor=black)](#-linux)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-### [⬇️ Download for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest) · [🍎 Install on Mac](#-mac) · [🐧 Install on Linux](#-linux)
+### [⬇️ Download for Windows](https://github.com/divyanshurai27/OwlBreak/releases/latest/download/OwlBreak.exe) · [🍎 Install on Mac](#-mac) · [🐧 Install on Linux](#-linux)
 
 *Free · ~100 KB · No account · No tracking*
 
@@ -72,7 +72,7 @@ To switch, right-click the owl in the tray and choose **Language**. Want to add 
 
 ## 🚀 Get started in 30 seconds
 
-1. **[Download `OwlBreak.exe`](https://github.com/divyanshurai27/OwlBreak/releases/latest)**
+1. **[Download `OwlBreak.exe`](https://github.com/divyanshurai27/OwlBreak/releases/latest/download/OwlBreak.exe)**
 2. **Double-click it** and choose full screen or small popup.
 3. **That's it.** The owl lives in your tray next to the clock and starts with Windows.
 
@@ -104,7 +104,7 @@ It runs [`mac/install.sh`](mac/install.sh), a short script you can read first. T
 <details>
 <summary><b>Prefer not to use Terminal?</b></summary>
 
-Download `OwlBreak-mac.zip` from the [latest release](https://github.com/divyanshurai27/OwlBreak/releases/latest), unzip it and open `OwlBreak.app`. macOS will say it can't verify the developer, because the app isn't notarized by Apple yet. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
+[Download `OwlBreak-mac.zip`](https://github.com/divyanshurai27/OwlBreak/releases/latest/download/OwlBreak-mac.zip), unzip it and open `OwlBreak.app`. macOS will say it can't verify the developer, because the app isn't notarized by Apple yet. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only need to do this once.
 
 </details>
 
