@@ -240,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let app = self.readyUpdate { self.apply(app) }   // a downloaded update waits for the break to end
             if r == .snoozed { self.nextAt = Date().addingTimeInterval(5 * 60); self.arm() }
             else { self.reset() }   // next break a full interval after this one ends
-            if self.waterAt.timeIntervalSinceNow < 180 { self.waterAt = Date().addingTimeInterval(180) }   // not straight after
+            if self.waterAt.timeIntervalSinceNow < self.waterGap { self.waterAt = Date().addingTimeInterval(self.waterGap) }   // not straight after
             self.armWater()
         }
         overlay = o
@@ -255,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // ---------------------------------------------------------------- water break
     private var waterInterval: TimeInterval { TimeInterval((test ? 2 : Settings.waterEvery) * 60) }
+    private var waterGap: TimeInterval { test ? 15 : 180 }   // keep the two owls apart
 
     private func resetWater() { waterAt = Date().addingTimeInterval(waterInterval); armWater() }
 
@@ -276,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             waterAt = Settings.nextWorkStart(now).addingTimeInterval(waterInterval); armWater(); return
         }
         // never two owls in a row: if the eye break is about to come, have the water after it
-        if nextAt.timeIntervalSince(now) < 180 { waterAt = nextAt.addingTimeInterval(240); armWater(); return }
+        if nextAt.timeIntervalSince(now) < waterGap { waterAt = nextAt.addingTimeInterval(2 * waterGap); armWater(); return }
         showWater()
     }
 

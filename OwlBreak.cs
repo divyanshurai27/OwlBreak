@@ -246,8 +246,7 @@ namespace OwlBreak
                 miBreak, miPause, miStyle, miLang, miSettings, new ToolStripSeparator(),
                 miExit
             });
-            menu.Font = new Font("Nirmala UI", 9.5f);   // covers Latin and all Indian scripts in the list
-            menu.Opening += delegate { UpdateLabels(); };
+            menu.Font = new Font("Nirmala UI", 9.5f);   // covers Latin and all Indian scripts in the list            menu.Opening += delegate { UpdateLabels(); };
             ApplyTexts();
 
             tray = new NotifyIcon { Icon = Art.TrayIcon(), Text = "OwlBreak", Visible = true, ContextMenuStrip = menu };
@@ -399,7 +398,7 @@ namespace OwlBreak
                 if (updateReady) ApplyUpdate();   // a downloaded update waits for the break to end
                 if (result == Overlay.Snoozed) { nextAt = DateTime.Now.AddMinutes(5); Arm(); }
                 else Reset();   // next break a full interval after this one ends
-                if (waterAt - DateTime.Now < TimeSpan.FromMinutes(3)) waterAt = DateTime.Now.AddMinutes(3);   // not straight after
+                if (waterAt - DateTime.Now < WaterGap) waterAt = DateTime.Now + WaterGap;   // not straight after
                 ArmWater();
             };
             if (Settings.Sound) Hoot.Play();
@@ -408,6 +407,7 @@ namespace OwlBreak
 
         // ---------------------------------------------------------------- water break
         TimeSpan WaterInterval { get { return TimeSpan.FromMinutes(test ? 2 : Settings.WaterEvery); } }
+        TimeSpan WaterGap { get { return test ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(3); } }   // keep the two owls apart
 
         void ResetWater() { waterAt = DateTime.Now + WaterInterval; ArmWater(); }
 
@@ -430,7 +430,7 @@ namespace OwlBreak
             if (Settings.WorkHoursOnly && !Settings.InWorkHours(now))
             { waterAt = Settings.NextWorkStart(now) + WaterInterval; ArmWater(); return; }
             // never two owls in a row: if the eye break is about to come, have the water after it
-            if (nextAt - now < TimeSpan.FromMinutes(3)) { waterAt = nextAt.AddMinutes(4); ArmWater(); return; }
+            if (nextAt - now < WaterGap) { waterAt = nextAt + WaterGap + WaterGap; ArmWater(); return; }
             if (Native.FullscreenBusy() || (Settings.PauseInCalls && CallDetector.InUse()))
             { waterAt = now.AddMinutes(5); ArmWater(); return; }
             ShowWater();

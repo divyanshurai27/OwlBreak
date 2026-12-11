@@ -407,14 +407,17 @@ class App(Gtk.Application):
             self.arm()
         else:
             self.reset()   # next break a full interval after this one ends
-        if self.water_at - time.time() < 180:
-            self.water_at = time.time() + 180   # not straight after
+        if self.water_at - time.time() < self.water_gap():
+            self.water_at = time.time() + self.water_gap()   # not straight after
         self.arm_water()
         self.rebuild()
 
     # ---------------------------------------------------------------- water break
     def water_interval(self):
         return 120 if self.test else max(1, int(Settings.waterevery)) * 60
+
+    def water_gap(self):   # keep the two owls apart
+        return 15 if self.test else 180
 
     def cancel_water(self):
         if self.water_timer:
@@ -444,8 +447,8 @@ class App(Gtk.Application):
             start = Settings.next_work_start(datetime.datetime.now())
             self.water_at = start.timestamp() + self.water_interval()
             self.arm_water()
-        elif self.next_at - now < 180:   # the eye break is about to come: have the water after it
-            self.water_at = self.next_at + 240
+        elif self.next_at - now < self.water_gap():   # the eye break is about to come: have the water after it
+            self.water_at = self.next_at + 2 * self.water_gap()
             self.arm_water()
         else:
             self.show_water()
