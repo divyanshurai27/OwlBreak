@@ -4,6 +4,7 @@
 #   --preview                  show a break right away (add --water for the water break)
 #   --render-frames dir [lang] write sample frames as PNG and exit (CI checks the drawing)
 #   --verify file sig          exit 0 if the file's signature matches the built-in public key
+#   --in-call                  exit 0 if a call is going on (an app is recording from a microphone)
 import os
 import sys
 
@@ -21,6 +22,9 @@ def main():
         except (OSError, IndexError, ValueError):
             sys.exit(2)
         sys.exit(0 if verify(data, sig) else 1)
+    if '--in-call' in args:
+        from support import in_call
+        sys.exit(0 if in_call() else 1)
     if '--render-frames' in args:
         i = args.index('--render-frames')
         from scene import render_frames

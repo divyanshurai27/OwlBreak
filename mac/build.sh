@@ -10,7 +10,7 @@ rm -rf "$OUT"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos11" -framework Cocoa Sources/*.swift -o "$OUT/OwlBreak-$arch"
+  swiftc -O -target "$arch-apple-macos11" -framework Cocoa -framework CoreAudio Sources/*.swift -o "$OUT/OwlBreak-$arch"
 done
 lipo -create "$OUT/OwlBreak-arm64" "$OUT/OwlBreak-x86_64" -output "$APP/Contents/MacOS/OwlBreak"
 rm "$OUT/OwlBreak-arm64" "$OUT/OwlBreak-x86_64"

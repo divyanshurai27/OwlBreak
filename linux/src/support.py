@@ -44,10 +44,27 @@ def _save(name, d):
     os.replace(tmp, path)
 
 
+# ------------------------------------------------------------------ calls
+def in_call():
+    """True while an app records from a microphone: a call, even a muted one (the call app keeps
+    the microphone open). Asks PulseAudio / PipeWire through pactl; recording what the speakers
+    play (a .monitor source) does not count."""
+    try:
+        def pactl(*a):
+            return subprocess.run(['pactl', 'list', 'short'] + list(a), capture_output=True,
+                                  text=True, timeout=3).stdout.splitlines()
+        monitors = {f[0] for f in (l.split('\t') for l in pactl('sources'))
+                    if len(f) > 1 and f[1].endswith('.monitor')}
+        return any(len(f) > 1 and f[1] not in monitors
+                   for f in (l.split('\t') for l in pactl('source-outputs')))
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 # ------------------------------------------------------------------ settings
 class _Settings:
     DEFAULTS = {'interval': 20, 'compact': None, 'workhours': False, 'workstart': 9, 'workend': 19,
-                'sound': False, 'autoupdate': True, 'water': True, 'waterevery': 60, 'watergoal': 8, 'updatecheck': 0, 'lang': 'en', 'setupdone': False}
+                'sound': False, 'calls': True, 'autoupdate': True, 'water': True, 'waterevery': 60, 'watergoal': 8, 'updatecheck': 0, 'lang': 'en', 'setupdone': False}
 
     def __init__(self):
         self._d = _load('settings.json')

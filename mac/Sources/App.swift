@@ -132,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         return sub(L.t(S.settings), [
             every, .separator(),
+            Item(L.t(S.calls), checked: Settings.pauseInCalls) { Settings.pauseInCalls.toggle() }, .separator(),
             hours, hourMenu(start: true), hourMenu(start: false), .separator(),
             Item(L.t(S.sound), checked: Settings.sound) { Settings.sound.toggle(); if Settings.sound { Hoot.play() } },
             Item(L.t(S.startup), checked: LoginItem.isEnabled) { LoginItem.set(!LoginItem.isEnabled) },
@@ -226,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if Settings.workHoursOnly && !Settings.inWorkHours(now) {    // outside work hours
             nextAt = Settings.nextWorkStart(now).addingTimeInterval(interval); arm(); return
         }
+        if Settings.pauseInCalls && CallDetector.inUse() { nextAt = now.addingTimeInterval(5 * 60); arm(); return }   // in a call
         showBreak()
     }
 
@@ -278,6 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // never two owls in a row: if the eye break is about to come, have the water after it
         if nextAt.timeIntervalSince(now) < waterGap { waterAt = nextAt.addingTimeInterval(2 * waterGap); armWater(); return }
+        if Settings.pauseInCalls && CallDetector.inUse() { waterAt = now.addingTimeInterval(5 * 60); armWater(); return }
         showWater()
     }
 

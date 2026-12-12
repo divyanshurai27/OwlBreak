@@ -14,7 +14,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 \
-            xvfb openbox xcompmgr xdotool imagemagick fonts-noto-core >/dev/null
+            xvfb openbox xcompmgr xdotool imagemagick fonts-noto-core pulseaudio pulseaudio-utils >/dev/null
       - name: Build OwlBreak-linux.tar.gz
         run: bash linux/build.sh
       - name: Render sample frames (English + Hindi)
@@ -28,6 +28,23 @@ jobs:
           cp mac/test/sample.txt /tmp/f && printf x >> /tmp/f
           if $app --verify /tmp/f mac/test/sample.txt.sig; then echo "FAIL: tampered file accepted"; exit 1; fi
           echo "tampered file rejected"
+      - name: Call check (an app recording from a microphone = a call)
+        run: |
+          app="python3 linux/build/OwlBreak/owlbreak.py"
+          if $app --in-call; then echo "FAIL: call reported without pactl sound server"; exit 1; fi
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=speakers >/dev/null
+          pactl load-module module-null-source source_name=mic >/dev/null
+          if $app --in-call; then echo "FAIL: call reported with nothing recording"; exit 1; fi
+          parecord -d speakers.monitor /dev/null & rec=$!; sleep 2
+          if $app --in-call; then echo "FAIL: recording the speakers counted as a call"; exit 1; fi
+          kill $rec; wait $rec 2>/dev/null || true
+          parecord -d mic /dev/null & rec=$!; sleep 2
+          $app --in-call || { echo "FAIL: microphone recording not seen"; exit 1; }
+          kill $rec; wait $rec 2>/dev/null || true; sleep 1
+          if $app --in-call; then echo "FAIL: call still reported after it ended"; exit 1; fi
+          pulseaudio --kill
+          echo "call check ok"
       - name: Install script refuses a file without the right signature
         run: |
           bash -n linux/install.sh

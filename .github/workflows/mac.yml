@@ -31,6 +31,10 @@ jobs:
           printf x >> /tmp/f
           if $BIN --verify /tmp/f /tmp/f.sig; then echo "FAIL: tampered file accepted"; exit 1; fi
           echo "app: tampered file rejected"
+      - name: Call check (nothing records here, so no call)
+        run: |
+          if mac/build/OwlBreak.app/Contents/MacOS/OwlBreak --in-call; then echo "FAIL: call reported"; exit 1; fi
+          echo "no call: ok"
       - name: Smoke test on screen
         run: bash mac/smoke.sh
       - uses: actions/upload-artifact@v4

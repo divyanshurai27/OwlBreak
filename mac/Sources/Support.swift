@@ -39,6 +39,7 @@ enum Settings {
     static var workHoursOnly: Bool { get { flag("workhours", false) } set { d.set(newValue, forKey: "workhours") } }
     static var workStart: Int { get { int("workstart", 9) } set { d.set(newValue, forKey: "workstart") } }
     static var workEnd: Int { get { int("workend", 19) } set { d.set(newValue, forKey: "workend") } }
+    static var pauseInCalls: Bool { get { flag("calls", true) } set { d.set(newValue, forKey: "calls") } }
     static var sound: Bool { get { flag("sound", false) } set { d.set(newValue, forKey: "sound") } }
     // Water break: on for new users; people updating from an older version find it off in Settings.
     static var hasWater: Bool { d.object(forKey: "water") != nil }

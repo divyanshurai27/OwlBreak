@@ -15,7 +15,7 @@ from overlay import DONE, SNOOZED, Overlay
 from scene import write_icon
 from strings import CODES, NAMES, S
 from support import (APP_ID, ICON, L, LoginItem, Settings, Stats, Updater, hoot, hour_label,
-                     write_launcher)
+                     in_call, write_launcher)
 from version import VERSION
 from water import WaterScene, WaterStats
 
@@ -226,6 +226,9 @@ class App(Gtk.Application):
                 if self.overlay is None:
                     self.reset()
 
+        def toggle_calls():
+            Settings.calls = not Settings.calls
+
         def toggle_hours():
             Settings.workhours = not Settings.workhours
             if self.overlay is None:
@@ -253,6 +256,7 @@ class App(Gtk.Application):
                            toggle_hours, bool(Settings.workhours))
         return self._sub(L.t(S.Settings), [
             every, Gtk.SeparatorMenuItem(),
+            self._item(L.t(S.Calls), toggle_calls, bool(Settings.calls)), Gtk.SeparatorMenuItem(),
             hours, self.hour_menu(True), self.hour_menu(False), Gtk.SeparatorMenuItem(),
             self._item(L.t(S.Sound), toggle_sound, bool(Settings.sound)),
             self._item(L.t(S.Startup), lambda: LoginItem.set(not LoginItem.enabled()), LoginItem.enabled()),
@@ -382,6 +386,9 @@ class App(Gtk.Application):
             start = Settings.next_work_start(datetime.datetime.now())
             self.next_at = start.timestamp() + self.interval
             self.arm()
+        elif Settings.calls and in_call():   # in a call: ask again in 5 minutes
+            self.next_at = now + 5 * 60
+            self.arm()
         else:
             self.show_break()
         return False
@@ -449,6 +456,9 @@ class App(Gtk.Application):
             self.arm_water()
         elif self.next_at - now < self.water_gap():   # the eye break is about to come: have the water after it
             self.water_at = self.next_at + 2 * self.water_gap()
+            self.arm_water()
+        elif Settings.calls and in_call():
+            self.water_at = now + 5 * 60
             self.arm_water()
         else:
             self.show_water()
