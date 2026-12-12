@@ -39,6 +39,7 @@ namespace OwlBreak
             // Self-check for releases: exit code 0 = file's signature is valid for this build's public key.
             if (args.Length >= 3 && args[0] == "--verify")
                 return Signing.Verify(File.ReadAllBytes(args[1]), File.ReadAllText(args[2])) ? 0 : 1;
+            if (args.Length >= 1 && args[0] == "--in-call") return CallDetector.InUse() ? 0 : 1;   // for testing
 
             bool test = Array.IndexOf(args, "--test") >= 0;
             bool preview = Array.IndexOf(args, "--preview") >= 0;
@@ -879,7 +880,86 @@ namespace OwlBreak
     {
         const string Root = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
 
-        public static bool InUse() { return InUse("webcam") || InUse("microphone"); }
+        public static bool InUse() { return MicActive() || InUse("webcam") || InUse("microphone"); }
+
+        // Asks the audio system whether any app is recording from a microphone right now.
+        // Newer Windows builds stopped updating the registry record below, so this is the main check.
+        // A muted call still counts: the call app keeps the microphone open while muted.
+        static bool MicActive()
+        {
+            try
+            {
+                var en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                IMMDeviceCollection col;
+                if (en.EnumAudioEndpoints(1 /* capture */, 1 /* active */, out col) != 0) return false;
+                int n; col.GetCount(out n);
+                Guid iid = typeof(IAudioSessionManager2).GUID;
+                int me = Process.GetCurrentProcess().Id;
+                for (int i = 0; i < n; i++)
+                {
+                    IMMDevice dev; object o; IAudioSessionEnumerator se; int c;
+                    if (col.Item(i, out dev) != 0 || dev.Activate(ref iid, 23, IntPtr.Zero, out o) != 0) continue;
+                    if (((IAudioSessionManager2)o).GetSessionEnumerator(out se) != 0) continue;
+                    se.GetCount(out c);
+                    for (int j = 0; j < c; j++)
+                    {
+                        IAudioSessionControl2 s; int state, pid;
+                        if (se.GetSession(j, out s) != 0) continue;
+                        s.GetState(out state); s.GetProcessId(out pid);
+                        if (state == 1 /* active */ && pid != 0 && pid != me) return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
+
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceEnumerator { [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices); }
+
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceCollection
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int Item(int index, out IMMDevice device);
+        }
+
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDevice { [PreserveSig] int Activate(ref Guid iid, int clsCtx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+
+        [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionManager2
+        {
+            [PreserveSig] int GetAudioSessionControl(IntPtr a, int b, out IntPtr c);
+            [PreserveSig] int GetSimpleAudioVolume(IntPtr a, int b, out IntPtr c);
+            [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator e);
+        }
+
+        [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionEnumerator
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int GetSession(int index, out IAudioSessionControl2 s);
+        }
+
+        [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IAudioSessionControl2
+        {
+            [PreserveSig] int GetState(out int state);
+            [PreserveSig] int GetDisplayName(out IntPtr a);
+            [PreserveSig] int SetDisplayName(IntPtr a, IntPtr b);
+            [PreserveSig] int GetIconPath(out IntPtr a);
+            [PreserveSig] int SetIconPath(IntPtr a, IntPtr b);
+            [PreserveSig] int GetGroupingParam(out Guid g);
+            [PreserveSig] int SetGroupingParam(IntPtr a, IntPtr b);
+            [PreserveSig] int RegisterAudioSessionNotification(IntPtr a);
+            [PreserveSig] int UnregisterAudioSessionNotification(IntPtr a);
+            [PreserveSig] int GetSessionIdentifier(out IntPtr a);
+            [PreserveSig] int GetSessionInstanceIdentifier(out IntPtr a);
+            [PreserveSig] int GetProcessId(out int pid);
+        }
 
         static bool InUse(string device)
         {
